@@ -1,0 +1,81 @@
+PHOTO MASTER • Bản thử hai chế độ cho Windows
+
+Giải nén cả thư mục vào nơi có quyền ghi. Giữ các file cạnh nhau.
+Dùng môi trường Python đang chạy được bản cũ (PySide6, pywin32, OpenCV, NumPy,
+MediaPipe có mp.solutions, Pillow từ 9.1). Không cần cài Photoshop cho chế độ độc lập.
+
+1. Chạy độc lập bằng PhotoMaster.pyw
+Mở ảnh → xem khung → Lưu vào → Xuất ảnh.
+F2 chỉ dùng khi cửa sổ app độc lập đang được chọn. Có thể chọn nhiều ảnh
+hoặc chọn xử lý hàng loạt theo thư mục (không quét thư mục con).
+Mặc định xuất vào Pictures/PhotoMaster trong thư mục người dùng.
+JPEG có hậu tố _PM_ và mã riêng. Chế độ thư mục bỏ qua các tên đầu ra này.
+Chỉ xử lý ảnh phát hiện đúng một mặt. Vùng ngoài ảnh được đệm màu nền
+(trắng nếu tắt tách nền). Tách nền dùng MediaPipe. Không xuất layer PSD.
+Preset giữ số pixel như bản cũ, DPI ghi vào metadata JPEG. Khi nhập kích thước
+mới theo cm, số pixel được tính theo DPI. Giới hạn đầu ra 24 MP, tối đa 16.000 px mỗi cạnh.
+Kiểm tra kích thước in và viền tóc trước khi dùng cho cả lô.
+
+2. Photoshop + UXP
+Bản đồng bộ cần dùng kèm PhotoMaster Bridge 1.4.0 trong thư mục PhotoMasterBridge.
+Đóng app .pyw cũ. Trong UXP Developer Tool, Unload bản cũ. Dùng Add Plugin chọn
+PhotoMasterBridge/manifest.json của bản mới rồi Load. Nếu cùng ID đã đăng ký,
+hãy bỏ mục cũ khỏi danh sách phát triển trước khi thêm bản mới hoặc sao lưu rồi thay
+3 file ở thư mục plugin đang dùng và nạp lại. Không chạy đồng thời 2 bản plugin.
+Nếu UXP tự mở Python theo đường dẫn cũ, đóng app đó. Dùng Chọn file Python trong panel
+để trỏ đến chinh_anh.pyw ở thư mục mới. Nếu đã sao lưu và thay bản cũ ngay
+tại đường dẫn cũ thì dùng lại đường dẫn đã lưu. Không trỏ UXP vào PhotoMaster.pyw.
+Chế độ này giữ cơ chế tự mở Photoshop, WebSocket 127.0.0.1:8765, F2 và đóng theo PS.
+Hai cửa sổ có thể chạy riêng. Thử trên bản sao ảnh vì chế độ UXP vẫn thao tác
+trên tài liệu Photoshop đang hoạt động như bản gốc. Không đổi tab khi đang chạy.
+
+Nếu nhấp đúp không thấy gì, mở terminal trong thư mục đã giải nén và chạy
+python PhotoMaster.pyw
+để xem lỗi phụ thuộc của môi trường.
+
+GIAO DIỆN STUDIO
+• Giải nén đầy đủ. Giữ studio_ui.py, local_render.py và thư mục Icon cạnh hai file .pyw.
+• Nhấn tên Photo Master hoặc nhấp đúp nền thanh tiêu đề để đổi giữa Standard và Mini.
+• Kéo trên ảnh để dịch ngang/dọc. Lăn chuột để đổi tỉ lệ mặt. Các nút –/+ chỉ phóng ảnh xem trước.
+• 100% ở đây là vừa khung xem. Giữ So sánh để xem ảnh gốc. Ctrl+0 để vừa khung.
+• Ctrl+O mở ảnh. Ctrl+R chạy. Ctrl+Z / Ctrl+Y hoàn tác và làm lại các thanh chỉnh trên ảnh.
+• Nhấn bánh răng để đổi giao diện, độ hiển thị, mở lại bản lưu và chọn bản gốc trong chế độ PS.
+• Nhấn Thư mục Icon để mở bộ SVG. Thay file cùng tên, giữ định dạng SVG, khởi động lại app.
+• Chế độ Photoshop UXP vẫn xem trước khung, chưa mô phỏng Select Subject của Photoshop.
+• Trước khi chạy hàng loạt trong Photoshop, đóng các tài liệu khác hoặc lưu thay đổi. Chế độ UXP
+  giữ quy trình cũ có thể đóng tài liệu đang hoạt động khi có lỗi.
+
+TÁCH NỀN ĐỘC LẬP • BẢN THỬ
+Giữ portrait_mask.py cùng thư mục với chinh_anh.pyw. Dùng PhotoMaster.pyw để mở.
+Trong Cài đặt (bánh răng), chọn phương pháp tách rồi đóng hộp thoại.
+Bật Tách nền, mở ảnh, chọn Trắng, Xanh hoặc Tùy chỉnh. Chờ dòng Đã xem trước nền trước khi kiểm tra.
+- Chân dung dùng MediaPipe có sẵn. Mỗi ảnh được phân tích theo hai chiều, tốn thêm CPU.
+- IS-Net là lựa chọn bổ sung. Không kèm trọng số. Nếu đã có rembg, onnxruntime và
+  isnet-general-use.onnx trong thư mục .u2net của người dùng hoặc U2NET_HOME,
+  có thể thử trực tiếp. Nếu có rembg nhưng thiếu trọng số, chạy trong terminal
+  bằng đúng môi trường Python của app, khi có mạng và muốn tải mô hình qua rembg:
+  python prepare_isnet.py
+  rembg có thể tải lại trọng số nếu bản cục bộ không hợp lệ.
+  Nếu thư viện hoặc mô hình chưa có, chọn lại Chân dung. App không tự cài thư viện.
+- Bật Lưu thêm mặt nạ PNG nếu muốn xem vùng chọn. Trong thư mục lưu JPEG, mở Masks.
+  Trắng là phần giữ lại, đen là nền, xám là mép bán trong suốt. Đây là ảnh xám riêng.
+- Chế độ và tùy chọn lưu mask áp dụng trong phiên hiện tại. Với ảnh nhiều tóc mảnh,
+  kiểm tra thành phẩm ở 100% trước khi chạy hàng loạt. Giới hạn cạnh dài khi lọc là 2800 px.
+
+XEM TRƯỚC NỀN • CHẾ ĐỘ ĐỘC LẬP
+Khi chọn nhiều ảnh, khung hiển thị ảnh đầu tiên. Khi chạy theo thư mục, từng ảnh được xử lý riêng.
+Sau khi thay đổi khung, ảnh chưa tách nền hiển thị tạm trong khi đang tính. Chờ dòng trạng thái
+xác nhận cập nhật. Đổi màu nền dùng lại mask. JPEG có thể khác nhẹ do nén và kích thước hiển thị.
+Giữ So sánh để xem ảnh gốc. Bỏ tích Tách nền để xem ảnh đã căn chỉnh với nền gốc.
+Tùy chọn Tinh chỉnh viền trên phông trơn bật sẵn trong bánh răng, dùng khi hai bên ảnh có màu
+nền ổn định. Nếu mất chi tiết áo cùng màu phông, thử tắt tùy chọn để so sánh trước khi xuất.
+Với máy yếu hoặc ảnh lớn, cập nhật đầu tiên có thể lâu hơn vì dùng độ phân giải đầu ra.
+
+
+ĐỒNG BỘ TÀI LIỆU PS
+• Khi kết nối, app lấy ảnh hiện hành. Mở ảnh trong app sẽ mở bằng Photoshop trước.
+• Khi Photoshop trống, nhấn F2 để chọn ảnh. Kiểm tra preview rồi bấm F2 để xuất.
+• Chuyển tab hoặc đóng ảnh trong PS sẽ cập nhật preview khi app rảnh. Nếu sửa nội dung
+  trên cùng tab, nhấn Lấy từ PS để làm mới. Đổi tab sẽ bỏ danh sách nhiều ảnh đang chờ.
+• Khi chọn nhiều ảnh, ảnh đầu mở ngay, các ảnh tiếp theo mở lần lượt khi xuất.
+• Không đổi tab khi đang xuất. Nếu có lỗi, lưu lại các tài liệu cần giữ trước khi đóng.
