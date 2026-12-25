@@ -89,6 +89,13 @@ class SetupTests(unittest.TestCase):
             self.assertTrue(window.busy)
             run.assert_not_called()
             window.mode.get.return_value = "Photoshop"
+            window.plugin_dir = None
+            window.choose_bridge = Mock(return_value=False)
+            window.finish(0)
+            window.action()
+            window.choose_bridge.assert_called_once()
+            run.assert_not_called()
+            window.plugin_dir = ui.bridge.SOURCE
             window.finish(0)
             window.action()
             run.assert_called_once_with("Photoshop")

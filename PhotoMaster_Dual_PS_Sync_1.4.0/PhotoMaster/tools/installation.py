@@ -33,7 +33,12 @@ def remember(file):
 
 
 def bridge_ready():
-    return MANIFEST.is_file() and APP_PS.is_file() and matches(BRIDGE)
+    from . import bridge_install
+    if not APP_PS.is_file() or not matches(BRIDGE):
+        return False
+    if bridge_install.CONFIG.exists():
+        return bridge_install.configured() is not None
+    return MANIFEST.is_file()
 
 
 def mark_connected():

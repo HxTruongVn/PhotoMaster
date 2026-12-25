@@ -9,7 +9,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import ttk, messagebox, filedialog
 
-from . import installation as cfg
+from . import installation as cfg, bridge_install as bridge
 from .setup_environment import run_app
 
 HELP = "https://developer.adobe.com/photoshop/uxp/2022/guides/devtool/installation/"
@@ -56,7 +56,7 @@ def worker(events, check):
 class Wizard:
     def __init__(self, root, mode):
         self.root = root
-        root.title("Photo Master   •   Thiết lập 3.3")
+        root.title("Photo Master   •   Thiết lập 3.4")
         root.configure(bg=PAPER)
         self.mode = tk.StringVar(value=mode)
         self.busy = self.ready = self.waiting = False
@@ -64,7 +64,7 @@ class Wizard:
         head = tk.Frame(root, bg=INK, padx=24, pady=15)
         head.pack(fill="x")
         self.label(head, "Photo Master", 18, WHITE, True, INK).pack(side="left")
-        self.label(head, "THIẾT LẬP    /    3.3", 10, "#b5d8ff", True, INK).pack(side="right")
+        self.label(head, "THIẾT LẬP    /    3.4", 10, "#b5d8ff", True, INK).pack(side="right")
         body = tk.Frame(root, bg=PAPER, padx=20, pady=12)
         body.pack(fill="both", expand=True)
         options = tk.Frame(body, bg=PAPER)
@@ -97,18 +97,26 @@ class Wizard:
         self.note = self.label(app, "")
         self.note.pack(anchor="w")
         self.uxp = self.card(body, "02    PhotoMaster Bridge")
+        self.plugin_dir = bridge.configured()
+        self.bridge_path = tk.StringVar(value=str(self.plugin_dir or "Chưa chọn nơi cài Bridge"))
+        dest = tk.Frame(self.uxp, bg=WHITE)
+        dest.pack(fill="x", pady=4)
+        self.button(dest, "Chọn nơi cài…", self.choose_bridge, True).pack(side="left", padx=(0, 8))
+        ttk.Entry(dest, textvariable=self.bridge_path, state="readonly", width=36).pack(
+            side="left", fill="x", expand=True
+        )
         for step in (
-            "1. Mở Creative Cloud, cài UXP Developer Tool và bật Developer Mode khi được hỏi.",
-            "2. Mở Photoshop. Trong UXP Developer Tool, chọn Add Plugin, chọn manifest.json bên dưới rồi bấm Load.",
-            "3. Trong Photoshop, mở Plugins → PhotoMaster Bridge. Chọn “Chọn file Python…” và trỏ tới PhotoMaster_Photoshop.pyw nếu cần.",
+            "1. Chọn thư mục cha để chép Bridge hoặc chọn thư mục Bridge đã có.",
+            "2. Mở Photoshop. Trong UXP Developer Tool, chọn Add Plugin → manifest.json tại nơi cài → Load.",
+            "3. Mở PhotoMaster Bridge → Chọn file Python… → PhotoMaster_Photoshop.pyw.",
         ):
-            self.label(self.uxp, step).pack(anchor="w", pady=2)
+            self.label(self.uxp, step).pack(anchor="w")
         row = tk.Frame(self.uxp, bg=WHITE)
         row.pack(fill="x", pady=(8, 2))
         for title, callback in [
             ("Cài UXP", lambda: webbrowser.open(HELP)),
             ("Chọn PS…", self.select_ps),
-            ("Tìm manifest.json", lambda: self.locate(cfg.MANIFEST)),
+            ("Tìm manifest.json", self.locate_bridge),
             ("Tìm tệp .pyw", lambda: self.locate(cfg.APP_PS)),
         ]:
             self.button(row, title, callback).pack(side="left", padx=(0, 6))
@@ -193,6 +201,63 @@ class Wizard:
             min(self.root.winfo_y(), self.root.winfo_screenheight() - self.root.winfo_reqheight() - 55),
         )
         self.root.geometry(f"+{max(0, self.root.winfo_x())}+{y}")
+
+    def choose_bridge(self):
+        initial = self.plugin_dir.parent if self.plugin_dir else bridge.CONFIG.parent
+        selected = filedialog.askdirectory(
+            parent=self.root,
+            title="Chọn nơi chép PhotoMasterBridge hoặc thư mục Bridge đã có",
+            initialdir=str(initial if initial.is_dir() else initial.parent),
+            mustexist=True,
+        )
+        if not selected:
+            return False
+        try:
+            folder = bridge.destination(selected)
+            backup = None
+            if bridge.valid(folder):
+                update = False
+                if not bridge.identical(folder):
+                    update = messagebox.askyesnocancel(
+                        "Đã có PhotoMaster Bridge",
+                        f"{folder}\n\nCó — sao lưu và cập nhật 5 tệp. Hãy Unload Bridge trước.\nKhông — dùng bản đang có.\nCancel — hủy.",
+                        parent=self.root,
+                    )
+                    if update is None:
+                        return False
+                if update:
+                    backup = bridge.install(folder, update=True)
+                else:
+                    bridge.remember(folder)
+            else:
+                if not messagebox.askokcancel(
+                    "Cài PhotoMaster Bridge",
+                    f"Chép 5 tệp plugin vào thư mục sau?\n\n{folder}",
+                    parent=self.root,
+                ):
+                    return False
+                bridge.install(folder)
+            self.plugin_dir = folder
+            self.bridge_path.set(str(folder))
+            if backup:
+                messagebox.showinfo("Đã sao lưu Bridge", str(backup), parent=self.root)
+            self.link.configure(
+                text="Đã lưu vị trí. Dùng Tìm manifest.json để nạp trong UXP Developer Tool.",
+                fg="#087354",
+            )
+            return True
+        except (OSError, ValueError, RuntimeError) as exc:
+            messagebox.showerror("Chưa cài được Bridge", str(exc), parent=self.root)
+            return False
+
+    def require_bridge(self):
+        if self.plugin_dir and bridge.valid(self.plugin_dir):
+            return True
+        return self.choose_bridge()
+
+    def locate_bridge(self):
+        if self.require_bridge():
+            self.locate(self.plugin_dir / "manifest.json")
 
     def select_ps(self):
         path = filedialog.askopenfilename(
@@ -295,12 +360,11 @@ class Wizard:
     def action(self):
         if self.busy:
             return
+        ps = self.mode.get() == "Photoshop"
+        if ps and not self.require_bridge():
+            return
         if not self.ready:
             self.start(False)
-            return
-        ps = self.mode.get() == "Photoshop"
-        if ps and not cfg.MANIFEST.is_file():
-            self.locate(cfg.MANIFEST)
             return
         try:
             self.waiting = ps and not cfg.bridge_ready()

@@ -1,13 +1,17 @@
-# Photo Master 3.3.0
+# Photo Master 3.4.0
 
 | Mục đích | Tệp mở |
 |---|---|
 | Hướng dẫn cài app và UXP | Setup.cmd |
 | Làm việc độc lập | Start_Standalone.cmd |
 | Kết nối Photoshop | Start_Photoshop.cmd |
-| Nạp plugin vào UXP Developer Tool | PhotoMasterBridge/manifest.json |
+| Chọn thư mục Bridge khi cài | Setup.cmd → Kết nối Photoshop → Chọn nơi cài… |
 
 Giải nén cả thư mục. Đọc **HUONG_DAN.txt** để cập nhật Bridge, dùng cọ, xem nhanh và xuất ảnh. Các tệp PhotoMaster.pyw và chinh_anh.pyw chỉ giữ tương thích với lối tắt cũ. Nếu giải nén sang chỗ khác, cập nhật đường dẫn mà Bridge đã lưu.
+
+## Cài Bridge riêng
+
+Chọn thư mục cha để chép 5 tệp vào PhotoMasterBridge, hoặc chọn chính thư mục plugin đã có. Vị trí lưu trong `%LOCALAPPDATA%\PhotoMaster\bridge.json`. Bấm **Tìm manifest.json** để lấy đúng đường dẫn khi thêm plugin trong UXP Developer Tool. Khi chỉ di chuyển ứng dụng, chọn lại .pyw trong Bridge. Không cần di chuyển plugin. Bản Độc lập không yêu cầu cài Bridge.
 
 ## Thiết lập cá nhân
 
