@@ -95,7 +95,22 @@ function toFileUrl(rawPath) {
   return "file:/" + parts.join("/");
 }
 
-async function getExistingEntry(rawPath) { return await fs.getEntryWithUrl(toFileUrl(rawPath)); }
+function pathKey(path) {
+  return String(path||"").replace(/\\/g,"/").replace(/\/$/,"").toLowerCase();
+}
+
+async function getExistingEntry(rawPath) {
+  const path = String(rawPath).replace(/\\/g,"/");
+  let error;
+  for (const url of new Set([toFileUrl(path),"file:/"+path,"file:///"+path])) {
+    try {
+      const entry = await fs.getEntryWithUrl(url);
+      if (entry && (!entry.nativePath || pathKey(entry.nativePath)===pathKey(path))) return entry;
+      error = Error("Đường dẫn Photoshop trả về không trùng tệp đã chọn");
+    } catch (e) { error=e; }
+  }
+  throw Error("Không truy cập được "+path+" · "+(error?.message||"Kiểm tra đường dẫn"));
+}
 async function fileExists(rawPath) {
   if (!rawPath) return false;
   try { const entry = await getExistingEntry(rawPath); return Boolean(entry && entry.isFile); }
@@ -314,7 +329,7 @@ try {
 async function ensureFolder(dirPath) {
   const norm = String(dirPath).replace(/\\/g, "/").replace(/\/+$/, "");
   try {
-    return await fs.getEntryWithUrl(toFileUrl(norm));
+    return await getExistingEntry(norm);
   } catch (_) {}
 
   const parts = norm.split("/");
@@ -325,7 +340,7 @@ async function ensureFolder(dirPath) {
     missing.unshift(parts[i]);
     const prefix = parts.slice(0, i).join("/") + (i === 1 ? "/" : "");
     try {
-      baseFolder = await fs.getEntryWithUrl(toFileUrl(prefix));
+      baseFolder = await getExistingEntry(prefix);
       break;
     } catch (_) {}
   }
@@ -354,7 +369,7 @@ async function createWritableFile(filePath) {
 }
 
 async function selectLayerRgb(layerId) {
-  await action.batchPlay(
+  await play(
     [
       { _obj: "select", _target: [{ _ref: "layer", _id: layerId }], makeVisible: false },
       {
@@ -370,66 +385,247 @@ async function selectLayerRgb(layerId) {
   );
 }
 
-function findLayerByName(doc, name) {
-  for (const layer of doc.layers) {
-    if (layer.name === name) return layer;
+const imaging = require("photoshop").imaging;
+const binary = uxp.storage.formats && uxp.storage.formats.binary;
+const srgb = "sRGB IEC61966-2.1";
+
+async function play(commands, options={}) {
+  const replies = await action.batchPlay(commands, options);
+  for (const result of replies) {
+    if (result && result._obj === "error") throw new Error(result.message || "Photoshop từ chối thao tác");
   }
-  return null;
+  return replies;
 }
 
-async function loadAiRegionChannel(targetLayerId, regionMapPath, channelEnum) {
-  const regEntry = await getExistingEntry(regionMapPath);
-  const regDoc = await app.open(regEntry);
-
-  await action.batchPlay(
-    [
-      {
-        _obj: "select",
-        _target: [{ _ref: "channel", _enum: "channel", _value: channelEnum }],
-      },
-    ],
-    {}
-  );
-  await regDoc.selection.selectAll();
-  await action.batchPlay([{ _obj: "copyEvent" }], {});
-  await regDoc.closeWithoutSaving();
-
-  await selectLayerRgb(targetLayerId);
-  await action.batchPlay(
-    [
-      { _obj: "make", new: { _class: "channel" } },
-      { _obj: "paste" },
-      {
-        _obj: "set",
-        _target: [{ _ref: "channel", _property: "selection" }],
-        to: { _ref: "channel", _enum: "ordinal", _value: "targetEnum" },
-      },
-      {
-        _obj: "delete",
-        _target: [{ _ref: "channel", _enum: "ordinal", _value: "targetEnum" }],
-      },
-      {
-        _obj: "select",
-        _target: [
-          { _ref: "channel", _enum: "channel", _value: "RGB" },
-          { _ref: "layer", _id: targetLayerId },
-        ],
-        makeVisible: false,
-      },
-    ],
-    {}
-  );
+async function pixels(path,doc,components,write) {
+  const buf = new Uint8Array(await (await getExistingEntry(path)).read({format:binary}));
+  if (buf.length !== doc.width*doc.height*components) throw Error("Kích thước dữ liệu không khớp ảnh gốc");
+  const data = await imaging.createImageDataFromBuffer(buf,{
+    width:doc.width,height:doc.height,components,
+    colorSpace:components===1?"Grayscale":"RGB",
+    colorProfile:components===1?"Gray Gamma 2.2":srgb
+  });
+  try { await write(data); } finally { data.dispose(); }
 }
 
-// ======================
-// THƯ VIỆN HÀM NGUYÊN TỬ (UXP_LIB)
-// ======================
+async function nativeSelection(doc,path) {
+  await play([{_obj:"autoCutout",sampleAllLayers:false}]);
+  if (!doc.selection.bounds) throw Error("Vùng chọn trống");
+  const {imageData,sourceBounds:b} = await imaging.getSelection({documentID:doc.id});
+  try {
+    const raw = await imageData.getData({chunky:true});
+    if (raw.length !== imageData.width*imageData.height || raw.BYTES_PER_ELEMENT!==1)
+      throw Error("Định dạng mask không hỗ trợ");
+    await (await createWritableFile(path)).write(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),{format:binary});
+    return {x:b.left,y:b.top,w:imageData.width,h:imageData.height};
+  } finally { imageData.dispose(); }
+}
+
+async function maskSelection(doc) {
+  await play([{_obj:"make",new:{_class:"channel"},at:{_ref:"channel",_enum:"channel",_value:"mask"},
+               using:{_enum:"userMaskEnabled",_value:"revealSelection"}}]);
+  await doc.selection.deselect();
+}
+
+async function rasterCopy(layer,name) {
+  const copy = await layer.duplicate();
+  await selectLayerRgb(copy.id);
+  await play([{_obj:"rasterizeLayer",_target:[{_ref:"layer",_id:copy.id}]}]);
+  const raster = app.activeDocument.activeLayers[0];
+  raster.name = name;
+  return raster;
+}
+
+async function fillMargins(doc,subject) {
+  const layer = await rasterCopy(subject,"PM · Lấp mép");
+  await play([{_obj:"set",_target:[{_ref:"channel",_property:"selection"}],
+               to:{_ref:"channel",_enum:"channel",_value:"transparencyEnum"}}]);
+  if (doc.selection.solid && doc.selection.bounds && doc.selection.bounds.left===0 &&
+      doc.selection.bounds.top===0 && doc.selection.bounds.right===doc.width &&
+      doc.selection.bounds.bottom===doc.height) {
+    await doc.selection.deselect();
+    await layer.delete();
+    return;
+  }
+  await doc.selection.inverse();
+  if (!doc.selection.bounds) { await layer.delete(); return; }
+  await doc.selection.expand(2);
+  await play([{_obj:"fill",using:{_enum:"fillContents",_value:"contentAware"},
+    opacity:{_unit:"percentUnit",_value:100},mode:{_enum:"blendMode",_value:"normal"},colorAdaptation:true}]);
+  await doc.selection.deselect();
+  await layer.move(subject,constants.ElementPlacement.PLACEAFTER);
+}
+
+async function sharpenEyes(doc,subject,c) {
+  const layer = await rasterCopy(subject,"PM · Nét mắt");
+  if (c.maskPath) {
+    await play([{_obj:"delete",_target:[{_ref:"channel",_enum:"channel",_value:"mask"}],apply:true}]);
+  }
+  const span = Math.round(c.spec.w*c.eyeDist_pc);
+  const angle = Math.atan2((c.rightEyeY-c.leftEyeY)*c.sourceH,(c.rightEyeX-c.leftEyeX)*c.sourceW)-c.rotation*Math.PI/180;
+  await play([{_obj:"unsharpMask",amount:{_unit:"percentUnit",_value:52},
+    radius:{_unit:"pixelsUnit",_value:Math.max(.4,Math.min(1.6,span/300))},threshold:3}]);
+  for (const sign of [-1,1]) {
+    const x=c.spec.w*(.5+c.shift)+sign*span*.5*Math.cos(angle);
+    const y=Math.round(c.spec.h*c.eyeY_pc)+sign*span*.5*Math.sin(angle);
+    await doc.selection.selectEllipse({left:x-.32*span,top:y-.19*span,right:x+.32*span,bottom:y+.19*span},
+      sign<0?constants.SelectionType.REPLACE:constants.SelectionType.EXTEND,Math.max(1,.08*span),true);
+  }
+  await maskSelection(doc);
+  await selectLayerRgb(layer.id);
+}
+
+async function renderPortrait(ctx,c,check) {
+  const doc = ctx.doc;
+  if (c.maskPath) addLog(c.engine || "Select Subject");
+  await UXP_LIB.unlock_layer(ctx);
+  await selectLayerRgb(ctx.subjectLayer.id);
+  if (c.correction) await pixels(c.correction,doc,3,imageData=>imaging.putPixels({
+    documentID:doc.id,layerID:ctx.subjectLayer.id,imageData,replace:true}));
+  await play([{_obj:"newPlacedLayer"}]);
+  const subject = ctx.subjectLayer = doc.activeLayers[0];
+  subject.name = "PM · Chân dung";
+  if (c.maskPath) {
+    await pixels(c.maskPath,doc,1,imageData=>imaging.putSelection({documentID:doc.id,imageData,replace:true}));
+    await maskSelection(doc);
+    await selectLayerRgb(subject.id);
+  }
+  check();
+  await UXP_LIB.calc_eye_transform(ctx,c);
+  await UXP_LIB.apply_eye_transform(ctx);
+  await doc.resizeCanvas(c.spec.w,c.spec.h,constants.AnchorPosition.TOPLEFT);
+  await UXP_LIB.set_dpi(ctx,c);
+  if (doc.width!==c.spec.w || doc.height!==c.spec.h || Math.abs(doc.resolution-c.dpi)>.1)
+    throw Error("Sai kích thước hoặc DPI sau khi căn khung");
+  if (c.maskPath) await UXP_LIB.fill_bg_layer(ctx,c);
+  else if (c.caf) await fillMargins(doc,subject);
+  check();
+  await selectLayerRgb(subject.id);
+  if (c.sharp) await sharpenEyes(doc,subject,c);
+  if (c.bright || c.contrast) {
+    await play([{_obj:"make",_target:[{_ref:"adjustmentLayer"}],using:{_obj:"adjustmentLayer",
+      name:"PM · Sáng và tương phản",group:!!c.maskPath,
+      type:{_obj:"brightnessEvent",brightness:c.bright,center:c.contrast,useLegacy:false}}}]);
+    if (c.maskPath) {
+      // Clip both upper layers to the same portrait base so the fill stays unchanged.
+      const adj=doc.activeLayers[0];
+      const eyes=doc.layers[1];
+      if (c.sharp && !eyes.isClippingMask) eyes.isClippingMask=true;
+      if (!adj.isClippingMask) adj.isClippingMask=true;
+    }
+  }
+}
+
+async function processCopy(ctx,c,check,execution) {
+  const source=ctx.doc;
+  if (!source || source.id!==c.expectedId) throw Error("Ảnh nguồn đã thay đổi");
+  const state=source.activeHistoryState.id;
+  if (!Number.isInteger(state)) throw Error("Không đọc được lịch sử ảnh nguồn");
+  if (c.state!=null && state!==c.state) throw Error("Ảnh vừa thay đổi. Vui lòng lấy lại từ PS.");
+  const doc=await source.duplicate("PM_"+Date.now(),true);
+  if (!doc || doc.id===source.id) throw Error("Không tạo được bản sao");
+  let keep=false, reopen=null;
+  try {
+    await execution.hostControl.registerAutoCloseDocument(doc.id);
+    if (app.activeDocument.id!==doc.id) throw Error("Không kích hoạt được bản sao");
+    ctx.doc=doc;
+    if (doc.selection.bounds) await doc.selection.deselect();
+    if (doc.mode!==constants.DocumentMode.RGB) await doc.changeMode(constants.ChangeMode.RGB);
+    if (doc.bitsPerChannel!==constants.BitsPerChannelType.EIGHT)
+      doc.bitsPerChannel=constants.BitsPerChannelType.EIGHT;
+    if (c.srgb || c.correction) {
+      let profile="";
+      try { profile=doc.colorProfileName; } catch (_) {}
+      if (profile!==srgb) await doc.convertProfile(srgb,constants.Intent.RELATIVECOLORIMETRIC,true,true);
+    }
+    if (doc.layers.length!==1 || !doc.layers[0].isBackgroundLayer) await doc.flatten();
+    check();
+    if (c.backupPath) {
+      if (c.quick && Math.max(doc.width,doc.height)>1280) {
+        const factor=1280/Math.max(doc.width,doc.height);
+        await doc.resizeImage(Math.max(1,Math.round(doc.width*factor)),Math.max(1,Math.round(doc.height*factor)));
+      }
+      await doc.saveAs.png(await createWritableFile(c.backupPath),{compression:1},true);
+      let selection=null;
+      if (c.maskPath) {
+        try { selection=await nativeSelection(doc,c.maskPath); }
+        catch(e) { check(); addLog("Select Subject: "+e.message,"warn"); }
+      }
+      ctx.result=JSON.stringify({state,selection});
+    } else {
+      if (doc.width!==c.sourceW || doc.height!==c.sourceH) throw Error("Ảnh gốc đã thay đổi kích thước");
+      await renderPortrait(ctx,c,check);
+      check();
+      if (c.previewPath) {
+        await doc.flatten();
+        await doc.saveAs.png(await createWritableFile(c.previewPath),{compression:1},true);
+      } else {
+        const folder=await ensureFolder(c.folder);
+        if (c.psd) {
+          const psd=await folder.createFile(c.base+".psd",{overwrite:false});
+          await doc.saveAs.psd(psd,{layers:true,embedColorProfile:true},true);
+        }
+        check();
+        const jpg=await folder.createFile(c.base+".jpg",{overwrite:false});
+        await doc.saveAs.jpg(jpg,{quality:12,embedColorProfile:true},true);
+        ctx.result=jpg.nativePath;
+        if (c.reopen) reopen=jpg;
+        if (c.keep) {
+          await execution.hostControl.unregisterAutoCloseDocument(doc.id);
+          keep=true;
+        }
+      }
+    }
+  } finally {
+    if (!keep) await doc.closeWithoutSaving();
+  }
+  if (reopen) await app.open(reopen);
+}
+
+async function portraitJob(ctx,c,check,execution) {
+  if (c.quick && c.backupPath && ctx.doc && imaging?.getPixels) {
+    const doc=ctx.doc;
+    const scale=Math.min(1,1280/Math.max(doc.width,doc.height));
+    const w=Math.max(1,Math.round(doc.width*scale)), h=Math.max(1,Math.round(doc.height*scale));
+    try {
+      const pixels=await imaging.getPixels({documentID:doc.id,componentSize:8,
+        colorSpace:"RGB",colorProfile:srgb,applyAlpha:true,targetSize:{width:w,height:h}});
+      const data=pixels.imageData;
+      try {
+        if (data.width!==w || data.height!==h || data.components!==3) throw Error("Ảnh có vùng trong suốt");
+        const bytes=await data.getData({chunky:true});
+        if (bytes.byteLength!==w*h*3) throw Error("Thiếu dữ liệu RGB");
+        check();
+        await (await createWritableFile(c.backupPath)).write(
+          bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),{format:binary});
+        ctx.result=JSON.stringify({rgb:true,w,h});
+        return;
+      } finally { data.dispose(); }
+    } catch (err) {
+      check();
+      addLog("Chuyển sang xem trước bằng PNG: "+err.message,"warn");
+    }
+  }
+  if (!c.batchSource) return processCopy(ctx,c,check,execution);
+  const ids=Array.from(app.documents,d=>d.id);
+  await UXP_LIB.open_src(ctx,{srcPath:c.batchSource});
+  const source=ctx.doc;
+  const owned=!ids.includes(source.id);
+  try {
+    if (!owned) throw Error("Tệp đang mở trong PS. Dùng chế độ ảnh hiện hành.");
+    await execution.hostControl.registerAutoCloseDocument(source.id);
+    await processCopy(ctx,{...c,expectedId:source.id,state:null},check,execution);
+  } finally {
+    if (owned) await source.closeWithoutSaving();
+  }
+}
+
 function activeInfo() {
   const count = app.documents.length;
-  if (!count) return {count:0,id:0,name:""};
+  if (!count) return {bridge:2,count:0,id:0,name:""};
   const doc = app.activeDocument;
   if (!doc || !doc.id) throw new Error("Photoshop chưa sẵn sàng");
-  return {count, id:doc.id, name:doc.name};
+  return {bridge:2,count,id:doc.id,name:doc.name,history:doc.activeHistoryState?.id};
 }
 
 // Read metadata only. No modal commands or JPEG writes during idle checks.
@@ -453,13 +649,28 @@ function watchTabs(socketObj) {
 }
 
 const UXP_LIB = {
+  portrait: portraitJob,
   async open_src(ctx, config) {
     if (!config.srcPath) return;
     const entry = await getExistingEntry(config.srcPath);
     if (!entry || !entry.isFile) throw new Error("Không đọc được file ảnh đã chọn");
-    const opened = await app.open(entry);
-    if (!opened || !opened.id || activeInfo().id !== opened.id)
-      throw new Error("Photoshop chưa kích hoạt đúng ảnh được chọn");
+    const wanted=pathKey(config.srcPath);
+    function matches(doc) {
+      try { return pathKey(doc.path)===wanted; } catch (_) { return false; }
+    }
+    const before=Array.from(app.documents);
+    const existing=before.find(matches);
+    let opened=existing;
+    if (!opened) {
+      const result=await app.open(entry);
+      opened=Array.isArray(result)?result[0]:result;
+      if (!opened?.id) {
+        opened=Array.from(app.documents).find(matches);
+      }
+    }
+    if (!opened?.id) throw Error("Photoshop chưa mở được "+config.srcPath);
+    if (activeInfo().id!==opened.id) app.activeDocument=opened;
+    if (activeInfo().id!==opened.id) throw Error("Không kích hoạt được tab "+opened.name);
     ctx.doc = opened;
   },
 
@@ -473,7 +684,7 @@ const UXP_LIB = {
     try {
       await doc.resizeImage(doc.width, doc.height, config.dpi, constants.ResampleMethod.NONE);
     } catch (_) {
-      await action.batchPlay(
+      await play(
         [
           {
             _obj: "imageSize",
@@ -491,7 +702,7 @@ const UXP_LIB = {
     const doc = ctx.doc;
     let active = doc.activeLayers[0] || doc.layers[0];
     if (active && active.isBackgroundLayer) {
-      await action.batchPlay(
+      await play(
         [
           {
             _obj: "set",
@@ -507,10 +718,6 @@ const UXP_LIB = {
       active.name = "Chu_The";
       ctx.subjectLayer = active;
     }
-  },
-
-  async flatten(ctx) {
-    await ctx.doc.flatten();
   },
 
   async calc_eye_transform(ctx, config) {
@@ -530,15 +737,15 @@ const UXP_LIB = {
       Mx,
       My,
       scale: (Math.round(s.w * config.eyeDist_pc) / curDist) * 100,
-      angle: (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI,
-      dx: s.w / 2 - Mx,
+      angle: config.rotation,
+      dx: s.w * (.5 + config.shift) - Mx,
       dy: Math.round(s.h * config.eyeY_pc) - My,
     };
   },
 
   async apply_eye_transform(ctx) {
     const e = ctx.eye;
-    await action.batchPlay(
+    await play(
       [
         {
           _obj: "transform",
@@ -564,62 +771,9 @@ const UXP_LIB = {
     );
   },
 
-  async crop_canvas(ctx, config) {
-    await ctx.doc.crop({ left: 0, top: 0, right: config.spec.w, bottom: config.spec.h });
-  },
-
-  async save_temp(ctx, config) {
-    const fileEntry = await createWritableFile(config.tempPath);
-    await ctx.doc.saveAs.jpg(fileEntry, { quality: 12 }, true);
-  },
-
-  async save_backup(ctx, config) {
-    const fileEntry = await createWritableFile(config.backupPath);
-    await ctx.doc.saveAs.jpg(fileEntry, { quality: 12 }, true);
-  },
-
-  async apply_ai_subject_mask(ctx, config) {
-    const doc = ctx.doc;
-    const target = ctx.subjectLayer || findLayerByName(doc, "Chu_The") || doc.layers[0];
-    ctx.subjectLayer = target;
-    await selectLayerRgb(target.id);
-
-    let hasPsSelection = false;
-    try {
-      await doc.selection.deselect();
-      await action.batchPlay([{ _obj: "autoCutout", sampleAllLayers: false }], {});
-      const b = doc.selection.bounds;
-      if (b) {
-        const sw = b.right - b.left;
-        const sh = b.bottom - b.top;
-        if (sw > 1 && sh > 1 && !(sw >= doc.width - 1 && sh >= doc.height - 1)) {
-          hasPsSelection = true;
-        }
-      }
-    } catch (_) {}
-
-    if (!hasPsSelection && config.regionMapPath) {
-      await loadAiRegionChannel(target.id, config.regionMapPath, "red");
-    }
-
-    await action.batchPlay(
-      [
-        {
-          _obj: "make",
-          new: { _class: "channel" },
-          at: { _ref: "channel", _enum: "channel", _value: "mask" },
-          using: { _enum: "userMaskEnabled", _value: "revealSelection" },
-        },
-      ],
-      {}
-    );
-    await doc.selection.deselect();
-    await selectLayerRgb(target.id);
-  },
-
   async fill_bg_layer(ctx, config) {
     const doc = ctx.doc;
-    const target = ctx.subjectLayer || findLayerByName(doc, "Chu_The") || doc.layers[0];
+    const target = ctx.subjectLayer;
     let r = 255, g = 255, b = 255;
     if (config.bgType !== 0) {
       const hex = String(config.hexColor || "").replace("#", "");
@@ -631,7 +785,7 @@ const UXP_LIB = {
       b = Number.isNaN(pb) ? 208 : pb;
     }
 
-    await action.batchPlay(
+    await play(
       [
         {
           _obj: "make",
@@ -650,49 +804,10 @@ const UXP_LIB = {
     );
 
     const bgLayer = doc.activeLayers[0];
+    if (!bgLayer || bgLayer.id===target.id) throw Error("Không tạo được nền mới");
     if (bgLayer && target) {
-      bgLayer.move(target, constants.ElementPlacement.PLACEAFTER);
+      await bgLayer.move(target, constants.ElementPlacement.PLACEAFTER);
       await selectLayerRgb(target.id);
-    }
-  },
-
-  async capture_clipboard(ctx) {
-    const temp = await ctx.doc.duplicate();
-    await temp.flatten();
-    const tw = temp.width;
-    const th = temp.height;
-    await temp.resizeImage(
-      1000,
-      Math.round((th * 1000) / tw),
-      temp.resolution,
-      constants.ResampleMethod.BICUBIC
-    );
-    await temp.selection.selectAll();
-    await action.batchPlay([{ _obj: "copyEvent" }], {});
-    await temp.closeWithoutSaving();
-  },
-
-  async save_output(ctx, config) {
-    const now = new Date();
-    const dd = String(now.getDate()).padStart(2, "0");
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const yyyy = now.getFullYear();
-    const timeStr = `${now.getHours()}h${now.getMinutes()}m${now.getSeconds()}`;
-    const base = String(config.savePath).replace(/\\/g, "/").replace(/\/+$/, "");
-    const outPath = `${base}/${yyyy}/thang ${mm}/${dd}-${timeStr}.jpg`;
-    const fileEntry = await createWritableFile(outPath);
-    await ctx.doc.saveAs.jpg(fileEntry, { quality: 12 }, true);
-    ctx.savedFileEntry = fileEntry;
-  },
-
-  async reopen_or_close(ctx, config) {
-    if (config.reopen && ctx.savedFileEntry) {
-      await ctx.doc.closeWithoutSaving();
-      ctx.doc = await app.open(ctx.savedFileEntry);
-    } else if (config.closeAfterSave) {
-      try {
-        await ctx.doc.closeWithoutSaving();
-      } catch (_) {}
     }
   },
 
@@ -706,31 +821,9 @@ const UXP_LIB = {
     ctx.result = `${count}|${name}`;
   },
 
-  async close_doc() {
-    if (app.documents.length > 0) {
-      try {
-        await app.activeDocument.closeWithoutSaving();
-      } catch (_) {}
-    }
-  },
 };
 
-const UXP_PIPELINES = {
-  A: [
-    "open_src",
-    "require_doc",
-    "set_dpi",
-    "unlock_layer",
-    "calc_eye_transform",
-    "apply_eye_transform",
-    "crop_canvas",
-    "flatten",
-    "save_temp",
-  ],
-  D: ["save_output", "reopen_or_close"],
-  BACKUP: ["require_doc", "save_backup"],
-  CLIPBOARD: ["require_doc", "capture_clipboard"],
-};
+const UXP_PIPELINES = {BACKUP:["portrait"], PORTRAIT:["portrait"]};
 
 function expandPlan(items) {
   const plan = [];
@@ -777,6 +870,8 @@ async function handleRunPipeline(msg) {
 
         if (config && config.expectedId && activeInfo().id !== config.expectedId)
           throw new Error("Tab Photoshop đã thay đổi. Hãy lấy lại ảnh trước khi chạy.");
+        if (!items.every(i=>["BACKUP","PORTRAIT","open_src","require_doc","doc_info"].includes(i)))
+          throw Error("Cần dùng chinh_anh.pyw 2.1 cùng gói");
         const plan = expandPlan(items);
         const ctx = {
           doc: app.documents.length > 0 ? app.activeDocument : null,
@@ -791,7 +886,7 @@ async function handleRunPipeline(msg) {
               if (!fn) throw new Error(`Không thấy bước UXP '${stepName}'`);
               setUi("busy", "Đang chạy: " + jobId, "Bước: " + stepName);
               sendJson({ type: "progress", reqId, step: stepName });
-              await fn(ctx, config || {}, checkAbort);
+              await fn(ctx, config || {}, checkAbort, executionContext);
               if (app.documents.length > 0 && !ctx.doc) {
                 ctx.doc = app.activeDocument;
               }

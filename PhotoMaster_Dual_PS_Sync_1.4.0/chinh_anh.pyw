@@ -251,30 +251,6 @@ def _wait_file(path, timeout=20.0):
     raise TimeoutError(f"Photoshop không tạo file đúng hạn: {path}")
 
 
-def _clear_clipboard():
-    try:
-        if ctypes.windll.user32.OpenClipboard(None):
-            ctypes.windll.user32.EmptyClipboard()
-            ctypes.windll.user32.CloseClipboard()
-    except Exception:
-        pass
-
-
-def _read_clipboard_frame(timeout=15.0):
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if _stop_requested():
-            raise InterruptedError("Đã dừng theo yêu cầu.")
-        try:
-            image = ImageGrab.grabclipboard()
-            if image is not None and hasattr(image, "convert"):
-                return np.array(image.convert("RGB"))
-        except Exception:
-            pass
-        time.sleep(0.15)
-    raise TimeoutError("Photoshop không cung cấp được ảnh qua Clipboard")
-
-
 def _log_error(tag, error):
     try:
         with open(APP_DIR / "chinh_anh_ps_error.log", "a", encoding="utf-8") as fh:
@@ -628,7 +604,7 @@ class _UxpWsServer:
             while not ev.is_set():
                 if _stop_requested():
                     self.send_abort()
-                    ev.wait(1.0)
+                    ev.wait(30.0)
                     raise InterruptedError("Đã dừng theo yêu cầu.")
                 if time.time() > deadline:
                     self.send_abort()
@@ -702,8 +678,8 @@ class PhotoshopBridge:
 
     def active_info(self):
         raw=self.run_pipeline("docinfo",["doc_info"],{"returnInfo":True},settle_delay=0,timeout=10)
-        if not raw.startswith("{"):
-            raise RuntimeError("Cần cập nhật plugin PhotoMaster Bridge 1.4.0 trong gói này.")
+        if not raw.startswith("{") or json.loads(raw).get("bridge")!=2:
+            raise RuntimeError("Cần cập nhật plugin PhotoMaster Bridge 2.1.0 trong gói này.")
         return json.loads(raw)
 
     def open_document(self,path):
@@ -717,23 +693,14 @@ class PhotoshopBridge:
         return info
 
     def snapshot(self,dest,doc_id):
-        self.run_pipeline("snapshot",["BACKUP"],{"expectedId":doc_id,"backupPath":str(dest.resolve())},timeout=35)
+        raw=self.run_pipeline("snapshot",["BACKUP"],{"quick":True,"srgb":True,"expectedId":doc_id,"backupPath":str(dest.resolve())},timeout=35)
+        meta=json.loads(raw or "{}")
+        if meta.get("rgb"):
+            return np.frombuffer(dest.read_bytes(),dtype=np.uint8).reshape(meta["h"],meta["w"],3).copy()
         _wait_file(dest,timeout=10)
         with Image.open(dest) as im:
             return np.array(im.convert("RGB"))
 
-    def close_active(self):
-        self.run_pipeline("close", ["close_doc"], {}, settle_delay=0.05, timeout=15.0)
-
-
-def run_ps_clipboard(ps_app, job_id):
-    _clear_clipboard()
-    ps_app.run_pipeline(job_id, ["CLIPBOARD"], {}, settle_delay=0.1, timeout=25.0)
-
-
-# ============================================================
-# AI OFFLINE (MEDIAPIPE + GUIDED FILTER): TÁCH NỀN & KHUNG CROP
-# ============================================================
 _MP_LOCK = threading.Lock()
 _MP_FACE_MESH = None
 _MP_SEGMENTER = None
@@ -757,9 +724,29 @@ def _get_segmenter():
     return _MP_SEGMENTER
 
 
+_QUICK_SEGMENTER=None
+
+def _quick_segment(rgb):
+    global _QUICK_SEGMENTER
+    with _MP_LOCK:
+        if _stop_requested():
+            raise InterruptedError()
+        if _QUICK_SEGMENTER is None:
+            _QUICK_SEGMENTER=mp.solutions.selfie_segmentation.SelfieSegmentation(model_selection=0)
+        mask=_QUICK_SEGMENTER.process(rgb).segmentation_mask
+        if mask is None:
+            raise ValueError("MediaPipe không trả về mặt nạ")
+        return mask.copy()
+
+
 def _close_mediapipe_models():
-    global _MP_FACE_MESH, _MP_SEGMENTER
-    for model in (_MP_FACE_MESH, _MP_SEGMENTER):
+    with _MP_LOCK:
+        _close_models_locked()
+
+
+def _close_models_locked():
+    global _MP_FACE_MESH, _MP_SEGMENTER, _QUICK_SEGMENTER
+    for model in (_MP_FACE_MESH, _MP_SEGMENTER, _QUICK_SEGMENTER):
         try:
             if model is not None:
                 model.close()
@@ -767,17 +754,7 @@ def _close_mediapipe_models():
             pass
     _MP_FACE_MESH = None
     _MP_SEGMENTER = None
-
-
-def _detect_eye_coords(frame_rgb):
-    with _MP_LOCK:
-        if _stop_requested():
-            raise InterruptedError("Đã dừng theo yêu cầu.")
-        res = _get_face_mesh().process(frame_rgb)
-    if not res.multi_face_landmarks:
-        return None
-    lm = res.multi_face_landmarks[0].landmark
-    return lm[468].x, lm[468].y, lm[473].x, lm[473].y
+    _QUICK_SEGMENTER = None
 
 
 def compute_eye_tilt_deg(lm_data):
@@ -789,23 +766,6 @@ def compute_eye_tilt_deg(lm_data):
     if abs(dx) < 1e-5 and abs(dy) < 1e-5:
         return 0.0
     return math.degrees(math.atan2(dy, dx))
-
-
-def _prepare_tuned_source_and_eyes(frame_rgb, rot_deg, bright_delta, contrast_delta):
-    h, w = frame_rgb.shape[:2]
-    work = frame_rgb.copy()
-
-    if abs(rot_deg) > 0.01:
-        mat = cv2.getRotationMatrix2D((w * 0.5, h * 0.5), -float(rot_deg), 1.0)
-        work = cv2.warpAffine(work, mat, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-
-    bright = float(bright_delta) * 1.2
-    contrast = max(0.2, 1.0 + contrast_delta / 100.0)
-    if abs(bright) > 0.01 or abs(contrast - 1.0) > 0.001:
-        work = np.clip((work.astype(np.float32) - 127.5) * contrast + 127.5 + bright, 0, 255).astype(np.uint8)
-
-    eyes = _detect_eye_coords(work)
-    return work, eyes
 
 
 def extract_preview_landmarks(frame_rgb):
@@ -1025,52 +985,6 @@ def _guided_filter_gray(guide_gray, src, radius, eps=1e-3):
     return mean_a * guide_gray + mean_b
 
 
-def _extract_subject_mask(frame):
-    height, width = frame.shape[:2]
-    with _MP_LOCK:
-        if _stop_requested():
-            raise InterruptedError("Đã dừng theo yêu cầu.")
-        raw_mask = _get_segmenter().process(frame).segmentation_mask
-    if raw_mask is None:
-        raise ValueError("MediaPipe không trả về mask")
-
-    raw_mask = cv2.resize(raw_mask.astype(np.float32), (width, height), interpolation=cv2.INTER_CUBIC)
-    base = (raw_mask > 0.5).astype(np.uint8)
-
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(base, connectivity=8)
-    if count <= 1:
-        raise ValueError("Không tìm thấy chủ thể")
-    biggest = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-    base = (labels == biggest).astype(np.uint8)
-    coverage = float(base.mean())
-    if coverage < 0.05 or coverage > 0.97:
-        raise ValueError(f"Mask bất thường (chủ thể chiếm {coverage:.0%} ảnh)")
-
-    inverse = (1 - base).astype(np.uint8)
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(inverse, connectivity=4)
-    for index in range(1, count):
-        x, y, w, h, _ = stats[index]
-        if x > 0 and y > 0 and x + w < width and y + h < height:
-            base[labels == index] = 1
-    return base
-
-
-def export_ai_region_map(frame_rgb, out_path):
-    """Xuất bản đồ mặt nạ chủ thể dự phòng (kênh R) cho Photoshop."""
-    h, w = frame_rgb.shape[:2]
-    subj_mask = _extract_subject_mask(frame_rgb)
-
-    radius = max(4, int(round(max(h, w) / 130)))
-    guide_gray = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32) / 255.0
-    alpha_r = _guided_filter_gray(guide_gray, subj_mask.astype(np.float32), radius, 1e-3)
-    ch_r = np.clip((alpha_r - 0.25) / 0.50 * 255.0 + 0.5, 0, 255).astype(np.uint8)
-    zeros = np.zeros((h, w), dtype=np.uint8)
-    Image.fromarray(np.stack([ch_r, zeros, zeros], axis=-1)).save(out_path)
-
-
-# ======================
-# KHỞI TẠO THƯ MỤC TẠM & GIAO DIỆN PYSIDE6
-# ======================
 STARTUP_LOG = APP_DIR / "chinh_anh_startup_error.log"
 
 
@@ -1098,7 +1012,7 @@ except Exception as _startup_error:
     raise
 
 import studio_ui
-from local_render import render
+from local_render import render, transform_frame
 
 THEMES = {
     "Sáng": dict(
@@ -1182,6 +1096,9 @@ class PhotoApp(QWidget):
         self._running = False
         self._preview_full_rgb = None
         self._preview_lm = None
+        self._mask_edit=None
+        self._editing_mask=False
+        self._want_editor=False
         self._preview_grabbing = False
         self._selected_source_paths = []
         self._manual_rot_override = False
@@ -1196,9 +1113,17 @@ class PhotoApp(QWidget):
             self._init_local()
             return
 
-        # Bản Photoshop khởi động ở chế độ Mini
-        self.toggle_mini_ui()
-
+        self._quick_source=0
+        self._quick_history=None
+        self._quick_busy=False
+        self._quick_target=self._quick_ready=None
+        self._quick_timer=QTimer(self)
+        self._quick_timer.setSingleShot(True)
+        self._quick_timer.timeout.connect(self._launch_quick)
+        for signal in [self.chk_cut.toggled,self.bg_mode.currentTextChanged,self.hex_input.textChanged,
+                       self.dpi_input.textChanged,*(opt.toggled for opt in self.ps_options.values())]:
+            signal.connect(self._ps_controls_changed)
+        self._proof_cache=None
         self._ps_id=0
         self._last_notice=None
         self._sync_timer=QTimer(self)
@@ -1272,6 +1197,7 @@ class PhotoApp(QWidget):
         threading.Thread(target=_loop, daemon=True).start()
 
     def _on_f2_pressed(self):
+        if self._editing_mask: return
         if _APP_CLOSING.is_set():
             return
         if self.isMinimized():
@@ -1457,12 +1383,16 @@ class PhotoApp(QWidget):
         self._sync_mini_button()
         self.btn_main_toggle.setText("" if self.is_mini else "Photo Master")
         self.layout().activate()
-        if self.is_mini: self.resize(280,40)
+        if self.is_mini: self.resize(340,44)
         else: self.resize(self.standard_size)
         self._clamp_to_screen()
 
     def reset_button(self):
         self._running = False
+        if not LOCAL_MODE:
+            _CANCEL_RUN.clear()
+            if self.preview_kind.text().endswith("Đang tách nền…"):
+                QTimer.singleShot(0,self._resume_quick)
         self._sync_mini_button()
         self._set_run_button("Xuất ảnh   F2", "#d35400", True)
 
@@ -1490,6 +1420,12 @@ class PhotoApp(QWidget):
         self.lbl_rot_val.setText(str(deg))
 
     def _on_auto_level_toggled(self, checked):
+        if not checked and not self._manual_rot_override:
+            self.sld_rot_tune.blockSignals(True)
+            self.sld_rot_tune.setValue(0)
+            self.sld_rot_tune.blockSignals(False)
+            self.lbl_rot_val.setText("0")
+            self._on_tune_preview_changed()
         if checked:
             self._manual_rot_override = False
             self._apply_auto_rotation_if_enabled(force=True)
@@ -1504,6 +1440,7 @@ class PhotoApp(QWidget):
         self.after(0,self._accept_preview,small_rgb,lm_data)
 
     def _accept_preview(self,small_rgb,lm_data):
+        if not LOCAL_MODE: self._cancel_quick(clear=True)
         self.canvas.adjust(0)
         self._preview_full_rgb = small_rgb
         self._preview_lm = lm_data
@@ -1514,7 +1451,11 @@ class PhotoApp(QWidget):
         self._on_tune_preview_changed()
 
     def _clear_ps_view(self):
+        self._cancel_quick(clear=True)
+        self._forget_mask()
         self._ps_id=0
+        self._proof_cache=None
+        self.ps_render.setText("Xem trước bằng Photoshop")
         self._selected_source_paths=[]
         self._preview_full_rgb=self._preview_lm=None
         self.canvas.current=self.canvas.original=None
@@ -1523,11 +1464,12 @@ class PhotoApp(QWidget):
         self.lbl_checklist.setText("Chờ ảnh từ Photoshop")
 
     def _follow_ps(self):
-        if self._running or self._preview_grabbing or _stop_requested() or self.chk_batch.isChecked():
+        if self._editing_mask or self._running or self._preview_grabbing or _stop_requested() or self.chk_batch.isChecked():
             return
         server=_UxpWsServer.get()
         if not server.is_connected():
             self._last_notice=None
+            self._proof_cache=None
             if self._ps_id: self._clear_ps_view()
             return
         notice=server.active_notice
@@ -1551,12 +1493,16 @@ class PhotoApp(QWidget):
                 self.set_status("Đang chờ kết nối PhotoMaster Bridge.","orange")
             return
         paths=list(paths or [])
+        self._proof_cache=None
+        self._cancel_quick()
         self._preview_grabbing=True
+        self._notice_at_start=_UxpWsServer.get().active_notice
         self.btn_pick_preview.setEnabled(False)
         self.btn_grab_ps.setEnabled(False)
         self.set_status("Đang mở ảnh trong Photoshop…" if paths else "Đang lấy ảnh từ Photoshop…","blue")
         def worker():
-            dest=DATA_DIR / ("preview_"+uuid.uuid4().hex+".jpg")
+            info=None
+            dest=DATA_DIR / ("preview_"+uuid.uuid4().hex+".png")
             try:
                 ps=PhotoshopBridge()
                 info=ps.open_document(paths[0]) if paths else ps.active_info()
@@ -1567,13 +1513,13 @@ class PhotoApp(QWidget):
                 small=_downscale_preview_frame(frame)
                 landmarks=extract_preview_landmarks(small)
                 check=ps.active_info()
-                if check["id"]!=info["id"] or check["name"]!=info["name"]:
+                if check["id"]!=info["id"] or check["name"]!=info["name"] or info.get("history")!=check.get("history"):
                     self.after(0,self._finish_ps_view,check,None,[],"changed")
                     return
                 self.after(0,self._finish_ps_view,info,(small,landmarks),paths,"")
             except Exception as exc:
                 _log_error("Đồng bộ tài liệu Photoshop",exc)
-                self.after(0,self._finish_ps_view,None,None,[],str(exc))
+                self.after(0,self._finish_ps_view,info,None,paths,str(exc))
             finally:
                 try: dest.unlink(missing_ok=True)
                 except OSError: pass
@@ -1584,22 +1530,44 @@ class PhotoApp(QWidget):
         self.btn_pick_preview.setEnabled(True)
         self.btn_grab_ps.setEnabled(True)
         if not payload:
-            self._last_notice=_UxpWsServer.get().active_notice
+            self._last_notice=getattr(self,"_notice_at_start",None)
+            if info and info.get("id") and error!="changed":
+                if self._ps_id!=info["id"]:
+                    self._forget_mask()
+                self._cancel_quick(clear=True)
+                self._ps_id=info["id"]
+                self._selected_source_paths=paths if len(paths)>1 else []
+                self.filename.setText(info["name"])
+                self._preview_full_rgb=self._preview_lm=None
+                self.canvas.current=self.canvas.original=None
+                self.canvas.update()
+                self.lbl_checklist.setText("Chưa có bản xem trước")
+                self.set_status("Đã mở trong PS · Lỗi xem trước: "+error,"orange")
+                return
+            if error and error!="changed" and self._ps_id:
+                self.set_status("Không mở được tệp · "+error,"red")
+                return
             self._clear_ps_view()
             if error=="changed":
                 QTimer.singleShot(160,lambda:self.load_active_ps_preview(True))
             else:
                 self.set_status(error or "Photoshop chưa mở ảnh · Chọn Mở ảnh","red" if error else "blue")
             return
-        self._last_notice=_UxpWsServer.get().active_notice
+        self._last_notice=getattr(self,"_notice_at_start",None)
+        if self._ps_id!=info["id"] or (self._mask_edit and self._mask_edit[0][1]!=info.get("history")):
+            self._forget_mask()
         self._ps_id=info["id"]
         self._selected_source_paths=paths if len(paths)>1 else []
+        self._quick_history=info.get("history")
         self._accept_preview(*payload)
         self.filename.setText(info["name"] + (f" · 1/{len(paths)}" if len(paths)>1 else ""))
         self.set_status("Đã lấy từ Photoshop · "+info["name"],"green")
 
     def _pick_preview_images(self):
-        if self._running or self._preview_grabbing: return
+        if self._editing_mask or self._running or self._preview_grabbing: return
+        if not PhotoshopBridge.is_connected():
+            self.set_status("Kết nối PhotoMaster Bridge 2.1 trước khi mở ảnh.","orange")
+            return
         paths,_=QFileDialog.getOpenFileNames(self,"Mở trong Photoshop","","Ảnh (*.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff *.psd)")
         if paths:
             self.chk_batch.setChecked(False)
@@ -1691,10 +1659,119 @@ class PhotoApp(QWidget):
             "final_contrast": contrast,
         }
 
+    def _resume_quick(self):
+        if (not self._running and not self._preview_grabbing and not self._editing_mask
+                and self.preview_kind.text().endswith("Đang tách nền…")):
+            self._on_tune_preview_changed()
+
+    def _cancel_quick(self, clear=False):
+        self._quick_target=None
+        self._quick_timer.stop()
+        if clear:
+            self._quick_ready=None
+            self._quick_source+=1
+            self.preview_kind.clear()
+
+    def _quick_composite(self,source,crop,p):
+        """Reuse one source-space matte across all geometry and colour changes."""
+        self.preview_kind.setToolTip("")
+        self.preview_kind.setText("Xem nhanh · Nền gốc")
+        if not self.chk_cut.isChecked() or not self._ps_id:
+            self._cancel_quick()
+            return crop
+        try:
+            color=LocalPhotoApp._color({"chk_cut":True,"bg_mode":self.bg_mode.currentText(),
+                                       "hex_input":self.hex_input.text()})
+        except ValueError:
+            self._cancel_quick()
+            self.preview_kind.setText("Xem nhanh · Kiểm tra mã màu nền")
+            return crop
+        refine=self.ps_options["refine"].isChecked() and self.ps_options["srgb"].isChecked()
+        mat=None
+        matte_id=0
+        label="MediaPipe"
+        if self._mask_edit:
+            identity,mat=self._mask_edit
+            if identity!=(self._ps_id,self._quick_history):
+                self._cancel_quick()
+                self.preview_kind.setText("Ảnh đã đổi · Nhấn Lấy từ PS")
+                return crop
+            matte_id=id(mat)
+            label="Vùng đã sửa"
+        elif self._proof_cache:
+            cache_key,proof=self._proof_cache
+            if (cache_key==(self._ps_id,True,self.ps_options["refine"].isChecked(),self.ps_options["srgb"].isChecked())
+                    and proof["state"]==self._quick_history and proof["mask"]):
+                mat=np.frombuffer(proof["mask"],np.uint8).reshape(proof["size"][::-1])
+                matte_id=id(proof["mask"])
+                label="Mặt nạ từ bản PS"
+        # Hold a strong reference while cached to prevent identity reuse between edits.
+        token=(self._quick_source,self._ps_id,refine,label,matte_id)
+        if self._quick_ready and self._quick_ready[0]==token:
+            self._cancel_quick()
+            _,alpha,_,error=self._quick_ready
+            if error:
+                self.preview_kind.setText("Chưa tách được · Thử xem bằng PS")
+                self.preview_kind.setToolTip(error)
+                return crop
+            self.preview_kind.setToolTip("")
+            self.preview_kind.setText("Xem nhanh · "+label)
+            alpha=transform_frame(alpha,source.size,self._preview_lm,p,0)
+            return Image.composite(crop,Image.new("RGB",crop.size,color),alpha)
+        self.preview_kind.setText("Xem nhanh · Đang tách nền…")
+        if not self._quick_target or self._quick_target[0]!=token:
+            self._quick_target=(token,source,mat)
+            if not self._quick_busy:
+                self._quick_timer.start(45)
+        return crop
+
+    def _launch_quick(self):
+        if self._quick_busy or not self._quick_target or self._running or self._preview_grabbing:
+            return
+        job=self._quick_target
+        token,source,mat=job
+        self._quick_busy=True
+        def stopped():
+            return self._quick_target is not job or _stop_requested() or self._is_closing
+        def worker():
+            alpha=None
+            error=""
+            try:
+                if mat is not None:
+                    alpha=Image.fromarray(cv2.resize(mat,source.size,interpolation=cv2.INTER_AREA))
+                else:
+                    import portrait_mask
+                    alpha=portrait_mask.estimate(source,_quick_segment,_guided_filter_gray,stopped,0,token[2])
+            except InterruptedError:
+                pass
+            except Exception as exc:
+                error=str(exc) or type(exc).__name__
+            finally:
+                self.after(0,self._finish_quick,job,alpha,error)
+        threading.Thread(target=worker,daemon=True).start()
+
+    def _finish_quick(self,job,alpha,error):
+        self._quick_busy=False
+        if self._is_closing or self._running or self._preview_grabbing or self._editing_mask:
+            return
+        if self._quick_target is not job:
+            if self._quick_target:
+                self._quick_timer.start(1)
+            return
+        self._quick_target=None
+        if alpha is None and not error:
+            return
+        self._quick_ready=(job[0],alpha,job[2],error)
+        self._on_tune_preview_changed()
+
     def _on_tune_preview_changed(self):
         if self._preview_full_rgb is None or _APP_CLOSING.is_set():
             return
         if self.restoring: return
+        if not LOCAL_MODE:
+            if self.ps_render.text().startswith("Đang xem"):
+                self.set_status("Xem nhanh · Nhấn Xem trước bằng Photoshop để kiểm tra trước khi xuất.","blue")
+            self.ps_render.setText("Xem trước bằng Photoshop")
         p = self._compute_final_crop_params()
         info = render_crop_box_preview(
             self._preview_full_rgb,
@@ -1703,7 +1780,7 @@ class PhotoApp(QWidget):
             final_dist_pc=p["final_dist_pc"],
             final_eye_y_pc=p["final_eye_y_pc"],
             dx_norm=p["final_dx_norm"],
-            rot_deg=p["final_rot_deg"],
+            rot_deg=p["final_rot_deg"] if LOCAL_MODE else -p["final_rot_deg"],
             bright_delta=p["final_bright"],
             contrast_delta=p["final_contrast"],
         )
@@ -1725,10 +1802,18 @@ class PhotoApp(QWidget):
             p["spec"]={"w":max(1,round(spec["w"]*factor)),"h":max(1,round(spec["h"]*factor))}
             source=Image.fromarray(rgb)
             try:
+                if not LOCAL_MODE:
+                    # The PS transform negates the UI angle. Match it in the PIL preview.
+                    p["final_rot_deg"]=-p["final_rot_deg"]
                 crop=render(source,source.size,self._preview_lm,p,(255,255,255))
+                if not LOCAL_MODE:
+                    crop=self._quick_composite(source,crop,p)
                 self.canvas.current=pix(np.array(crop))
             except ValueError:
                 valid=False
+        if not LOCAL_MODE and not (valid and c["single_face"]):
+            self._cancel_quick()
+            self.preview_kind.setText("Xem nhanh · Kiểm tra khuôn mặt và khung")
         self.canvas.update()
         ok=valid and all(c.values())
         checks=["Một khuôn mặt","Cỡ đầu","Trong khung","Góc xoay","Lệch tâm","Độ sáng","Độ nét"]
@@ -1825,25 +1910,17 @@ class PhotoApp(QWidget):
         PhotoshopBridge.abort_current()
         self.set_status("Đang hủy thao tác UXP và trả quyền lại cho Photoshop...", "orange")
         self._set_run_button("⏳ ĐANG DỪNG", "#7f8c8d", False)
-        QTimer.singleShot(800, self._finish_stop)
+
 
     def _finish_stop(self):
         _CANCEL_RUN.clear()
         self.reset_button()
         self.set_status("Đã dừng và trả lại quyền điều khiển cho Photoshop.", "gray")
 
-    def _prepare_frame_with_auto_rot(self, frame, ui_data):
-        """Tính góc xoay tự động theo mắt nếu bật tự cân bằng và người dùng chưa chỉnh tay."""
-        if ui_data.get("auto_level", True) and not ui_data.get("manual_rot_override", False):
-            lm_small = extract_preview_landmarks(_downscale_preview_frame(frame, max_side=640))
-            if lm_small is not None:
-                auto_deg = self._compute_auto_rotation_deg(lm_small)
-                ui_data = dict(ui_data)
-                ui_data["rot_tune"] = auto_deg
-        return ui_data
-
     def _read_controls(self):
         return {
+                **({} if LOCAL_MODE else {k:v.isChecked() for k,v in self.ps_options.items()}),
+                "batch_dir": self.batch_src_dir,
                 "choice": self.combo.currentText(),
                 "target_dpi": int(self.dpi_input.text()),
                 "sld_y": self.sld_y.value(),
@@ -1863,13 +1940,14 @@ class PhotoApp(QWidget):
             }
 
     def run_process(self):
+        if self._editing_mask: return
         if _APP_CLOSING.is_set():
             return
         if self._running:
             self._request_stop()
             return
         if not LOCAL_MODE and not PhotoshopBridge.is_connected():
-            self.set_status("Mở PhotoMaster Bridge 1.4.0 trong Photoshop trước khi xuất.","orange")
+            self.set_status("Mở PhotoMaster Bridge 2.1.0 trong Photoshop trước khi xuất.","orange")
             return
         if self._preview_grabbing:
             self.set_status("Đang lấy ảnh từ Photoshop, vui lòng chờ.","orange")
@@ -1883,6 +1961,7 @@ class PhotoApp(QWidget):
         if LOCAL_MODE:
             return self._local_start(ui_data)
 
+        self._cancel_quick()
         ui_data["expected_id"]=None if self.chk_batch.isChecked() else self._ps_id
         self._running = True
         _CANCEL_RUN.clear()
@@ -1899,259 +1978,281 @@ class PhotoApp(QWidget):
             self.set_status("Đang kết nối Photoshop (UXP)...", "blue")
             threading.Thread(target=self._bg_worker, args=(ui_data,), daemon=True).start()
 
-    # ==========================================
-    # ĐIỀU PHỐI 2 GIAI ĐOẠN: CĂN MẮT -> TÁCH NỀN -> XUẤT ẢNH UXP
-    # ==========================================
-    @staticmethod
-    def _build_stage2_items(want_cut):
-        items = ["require_doc", "unlock_layer"]
-        if want_cut:
-            items.extend(["apply_ai_subject_mask", "fill_bg_layer"])
-        items.append("D")
-        return items
+    def _edit_mask(self):
+        if self._running or self._preview_grabbing or self._editing_mask:
+            return
+        if self.chk_batch.isChecked():
+            self.set_status("Hãy mở riêng ảnh cần sửa trước khi chạy theo thư mục.","orange")
+            return
+        if not self.chk_cut.isChecked():
+            self.chk_cut.setChecked(True)
+        if not LOCAL_MODE:
+            if not self._ps_id:
+                self._pick_preview_images()
+                return
+            self._ps_preview(edit=True)
+            return
+        if not self._selected_source_paths:
+            self._pick_preview_images()
+            return
+        self._want_editor=True
+        self._schedule_preview()
 
-    def _run_photo_pipeline(self, ps_app, job, frame, ui_data, src_path="", close_after=False, reopen=False):
-        effective_ui = self._prepare_frame_with_auto_rot(frame, ui_data)
-        p = self._compute_final_crop_params(effective_ui)
-        rot_deg = float(p["final_rot_deg"])
-        bright_delta = float(p["final_bright"])
-        contrast_delta = float(p["final_contrast"])
-        has_image_tune = abs(rot_deg) > 0.01 or abs(bright_delta) > 0.01 or abs(contrast_delta) > 0.01
-
-        if has_image_tune:
-            tuned_rgb, eyes = _prepare_tuned_source_and_eyes(frame, rot_deg, bright_delta, contrast_delta)
-            if not eyes:
-                return False, "Không nhận diện được khuôn mặt sau khi xoay ảnh"
-            tuned_src_path = DATA_DIR / (job + "_tuned_src.png")
-            Image.fromarray(tuned_rgb).save(tuned_src_path)
-            effective_src_path = str(tuned_src_path.resolve())
+    def _open_editor(self,key,rgb,alpha,color):
+        from mask_editor import MaskEditor
+        if self._is_closing or self._running: return
+        old=self._mask_edit
+        edited=old[1] if old and old[0]==key else None
+        self._editing_mask=True
+        try:
+            dlg=MaskEditor(self,rgb,alpha,color,edited)
+            if not dlg.exec(): return
+            if not dlg.canvas.a.any():
+                self.set_status("Vùng giữ lại trống. Chưa áp dụng thay đổi.","orange")
+                return
+            self._mask_edit=None if np.array_equal(dlg.canvas.a,dlg.canvas.base) else (key,dlg.canvas.a.copy())
+            self.edit_mask_btn.setText("Sửa vùng chọn ✓" if self._mask_edit else "Sửa vùng chọn")
+        finally:
+            self._editing_mask=False
+            if not LOCAL_MODE: QTimer.singleShot(0,self._resume_quick)
+            if 'dlg' in locals(): dlg.deleteLater()
+        if LOCAL_MODE:
+            self._schedule_preview()
         else:
-            eyes = _detect_eye_coords(frame)
-            if not eyes:
-                return False, "Không nhận diện được khuôn mặt"
-            effective_src_path = src_path
+            self._ps_preview()
 
-        lx, ly, rx, ry = eyes
-        dpi = effective_ui["target_dpi"]
-        spec = p["spec"]
-        bg_map = {"Trắng": 0, "Xanh": 1, "Tùy chỉnh": 2}
-        bg_type = bg_map[effective_ui["bg_mode"]]
+    def _forget_mask(self):
+        self._mask_edit=None
+        self._want_editor=False
+        self.edit_mask_btn.setText("Sửa vùng chọn")
 
-        final_dist_pc = p["final_dist_pc"]
-        final_eye_y_pc = p["final_eye_y_pc"]
-        dx_norm = p["final_dx_norm"]
+    def _ps_editor_ready(self,key,rgb,mask,color):
+        self.reset_button()
+        if self._ps_id==key[0]:
+            self._open_editor(key,rgb,mask,color)
 
-        eye_span_x = rx - lx
-        mid_x_shifted = (lx + rx) * 0.5 - dx_norm * max(abs(eye_span_x) / max(0.05, final_dist_pc), 0.15)
-        lx_adj = mid_x_shifted - eye_span_x * 0.5
-        rx_adj = mid_x_shifted + eye_span_x * 0.5
-
-        crop_path = DATA_DIR / (job + "_crop.jpg")
-        stage1_config = {
-            "srcPath": effective_src_path,
-            "dpi": dpi,
-            "spec": {"w": spec["w"], "h": spec["h"]},
-            "eyeDist_pc": final_dist_pc,
-            "eyeY_pc": final_eye_y_pc,
-            "leftEyeX": lx_adj,
-            "leftEyeY": ly,
-            "rightEyeX": rx_adj,
-            "rightEyeY": ry,
-            "tempPath": str(crop_path.resolve()),
-        }
-
-        if not src_path:
-            self.after(0, lambda: self.set_status("Đang căn mắt & cắt khung chuẩn...", "blue"))
-
-        stage1_config.update(expectedId=ui_data.get("expected_id"),returnInfo=True)
-        reply=ps_app.run_pipeline(job+"_stage1",["A"],stage1_config,timeout=45.0)
-        stage_id=json.loads(reply)["id"]
-        if not stage_id: raise RuntimeError("Photoshop đã đóng ảnh đang xử lý.")
-        _wait_file(crop_path)
-        with Image.open(crop_path) as image:
-            crop_frame=np.array(image.convert("RGB"))
-
-        want_cut = bool(effective_ui["chk_cut"])
-        region_map_str = ""
-        if want_cut:
-            if not src_path:
-                self.after(0, lambda: self.set_status("AI đang tạo mặt nạ tách nền...", "blue"))
-            region_path = DATA_DIR / (job + "_regions.png")
-            export_ai_region_map(crop_frame, region_path)
-            region_map_str = str(region_path.resolve())
-
-        stage2_config = {
-            "expectedId":stage_id,
-            "regionMapPath": region_map_str,
-            "bgType": bg_type,
-            "hexColor": effective_ui["hex_input"],
-            "savePath": effective_ui["save_dir"],
-            "reopen": bool(reopen),
-            "closeAfterSave": bool(close_after),
-        }
-
-        if not src_path:
-            self.after(0, lambda: self.set_status("Đang hoàn thiện & xuất ảnh...", "blue"))
-
-        stage2_items = self._build_stage2_items(want_cut)
-        ps_app.run_pipeline(job + "_stage2", stage2_items, stage2_config, timeout=35.0)
-        return True, None
-
-    def _process_file_list(self, ps_app, file_list, ui_data, reopen_single=True):
-        valid_files = list(file_list)
-        total = len(valid_files)
-        if not total:
-            raise FileNotFoundError("Không tìm thấy file ảnh hợp lệ để xử lý.")
-
-        success = 0
-        multi = total > 1
-        for idx, file_path in enumerate(valid_files, 1):
-            if _stop_requested():
-                return success, total
-            fname = Path(file_path).name
-            self.after(0, lambda i=idx, t=total, n=fname: self.set_status(f"Đang xử lý {i}/{t}: {n}", "blue"))
-            info=ps_app.active_info() if idx==1 else ps_app.open_document(file_path)
-            if idx==1 and info["id"]!=ui_data.get("expected_id"):
-                raise RuntimeError("Đã đổi tab Photoshop. Hãy chọn lại danh sách ảnh.")
-            job="file_"+uuid.uuid4().hex
-            dest=DATA_DIR/(job+"_source.jpg")
-            try:
-                frame=ps_app.snapshot(dest,info["id"])
-                ok,err_msg=self._run_photo_pipeline(ps_app,job,frame,dict(ui_data,expected_id=info["id"]),
-                                                    src_path="",close_after=multi,reopen=False if multi else reopen_single)
-                if ok: success+=1
-                else: _log_error(f"Bỏ qua {fname}",err_msg)
-            finally:
-                dest.unlink(missing_ok=True)
-        return success, total
-
-    def _bg_batch_worker(self, ui_data):
+    def _ps_preview(self,edit=False):
+        if self._running or self._preview_grabbing:
+            return
+        if not self._ps_id:
+            self.load_active_ps_preview()
+            return
         try:
-            ps_app = PhotoshopBridge()
-            ps_app.active_info()
-            PhotoshopBridge.on_slow = lambda job, sec: self.after(
-                0,
-                lambda: self.set_status(
-                    f"Photoshop đang chạy '{job.split('_')[-1]}' đã {sec}s (bấm DỪNG nếu muốn hủy).",
-                    "orange",
-                ),
-            )
-            extensions = (".jpg", ".jpeg", ".png", ".tif", ".tiff")
-            all_files = [
-                os.path.join(self.batch_src_dir, f)
-                for f in os.listdir(self.batch_src_dir)
-                if f.lower().endswith(extensions)
-            ]
-            total = len(all_files)
-            if not total:
-                self.after(0, lambda: QMessageBox.warning(self, "Thông báo", "Thư mục trống."))
-                self.after(0, lambda: self.set_status("Thư mục trống.", "orange"))
-                self.after(0, self.reset_button)
-                return
+            data = self._read_controls()
+        except ValueError:
+            self.set_status("Kiểm tra lại DPI.","orange")
+            return
+        self._cancel_quick()
+        data.update(edit_mask=edit,preview=True, expected_id=self._ps_id)
+        self._running=True
+        _CANCEL_RUN.clear()
+        self._set_run_button("DỪNG XEM TRƯỚC","#c0392b",True)
+        self.set_status("Photoshop đang dựng bản xem trước…","blue")
+        threading.Thread(target=self._bg_worker,args=(data,),daemon=True).start()
 
-            success = 0
-            for index, file_path in enumerate(all_files, 1):
+    def _show_ps_render(self,data,image,engine):
+        self.reset_button()
+        try:
+            current = self._read_controls()
+        except ValueError:
+            return
+        notice=_UxpWsServer.get().active_notice
+        if (any(data.get(k)!=v for k,v in current.items()) or data["expected_id"]!=self._ps_id
+                or (notice and notice[0]!=self._ps_id)):
+            self.set_status("Ảnh hoặc thông số đã đổi. Nhấn xem trước lại.","orange")
+            return
+        self._cancel_quick()
+        self.preview_kind.setToolTip("")
+        self.preview_kind.setText("Photoshop · "+engine)
+        self.canvas.current=QPixmap.fromImage(image)
+        self.canvas.update()
+        self.ps_render.setText("Đang xem bản PS · Dựng lại")
+        self.set_status("Xem trước Photoshop · "+engine,"green")
+
+    def _ps_controls_changed(self,*_):
+        if self._preview_full_rgb is not None and not self._running:
+            self._on_tune_preview_changed()
+
+    def _run_photo_pipeline(self,ps,data,source=None,multi=False):
+        from ps_edges import prepare
+        preview=data.get("preview",False)
+        spec=self._compute_final_crop_params(data)["spec"]
+        w,h=spec["w"],spec["h"]
+        if min(w,h)<20 or max(w,h)>16000 or w*h>24000000 or not 1<=data["target_dpi"]<=2400:
+            raise ValueError("Kiểm tra kích thước khung (tối đa 24 MP, 20–16.000 px/cạnh) và DPI (1–2400).")
+        if data["choice"].strip() not in {k.strip() for k in SPEC_DEFAULT} and not try_parse_size(data["choice"],data["target_dpi"]):
+            raise ValueError("Loại ảnh không hợp lệ.")
+        color=LocalPhotoApp._color(data)
+        job=uuid.uuid4().hex
+        backup=DATA_DIR/(job+"_source.png")
+        retain=False
+        try:
+            # Reuse the exact matte for a new background or export, until PS history changes.
+            key=(data.get("expected_id"),data["chk_cut"],data["refine"],data["srgb"])
+            cache=self._proof_cache
+            if cache and not multi and cache[0]==key and data.get("history")==cache[1]["state"]:
+                cached=cache[1]
+            else:
+                cached=None
+                self._proof_cache=None
+            with tempfile.TemporaryDirectory(dir=DATA_DIR) as tmp:
+                mask=Path(tmp)/"selection.raw"
+                correction=Path(tmp)/"spill.rgb"
+                proof=Path(tmp)/"preview.png"
+                source=Path(source).resolve() if source else None
+                stamp=source.stat() if source else None
+                cfg=dict(expectedId=None if source else data["expected_id"],batchSource=str(source) if source else "",
+                         maskPath=str(mask) if data["chk_cut"] else "",srgb=data["srgb"])
+                if cached:
+                    meta=cached
+                    lm,eyes,engine=cached["lm"],cached["eyes"],cached["engine"]
+                    source_w,source_h=cached["size"]
+                    backup.write_bytes(cached["png"])
+                    if cached["mask"]:
+                        mask.write_bytes(cached["mask"])
+                    if cached["spill"]:
+                        correction.write_bytes(cached["spill"])
+                else:
+                    raw=ps.run_pipeline("prepare_"+job,["BACKUP"],dict(cfg,backupPath=str(backup)),timeout=150)
+                    meta=json.loads(raw)
+                    with Image.open(backup) as im:
+                        frame=np.array(im.convert("RGB"))
+                    small=_downscale_preview_frame(frame)
+                    lm=extract_preview_landmarks(small)
+                    if not lm or lm["face_count"]!=1:
+                        raise ValueError("Cần đúng một khuôn mặt để căn khung.")
+                    sh,sw=small.shape[:2]
+                    eyes=[(lm[k+"x"]/sw,lm[k+"y"]/sh) for k in ("l","r")]
+                    if math.dist(*[(x*sw,y*sh) for x,y in eyes])<8:
+                        raise ValueError("Khoảng cách hai mắt quá nhỏ.")
+                    engine="Giữ nền gốc"
+                    if data["chk_cut"]:
+                        native=prepare(frame,eyes,mask,correction,meta.get("selection"),data["refine"] and data["srgb"],
+                                       LocalPhotoApp._probability,_guided_filter_gray,_stop_requested)
+                        engine="Select Subject" if native else "MediaPipe dự phòng"
+                        if not native:
+                            _log_error("Select Subject","Vùng chọn thiếu hoặc không hợp lệ, dùng MediaPipe")
+                    source_h,source_w=frame.shape[:2]
+                    del frame
+                    if preview:
+                        assets=[backup,mask,correction]
+                        if sum(f.stat().st_size for f in assets if f.exists())<=96*1024**2:
+                            self._proof_cache=(key,dict(state=meta["state"],lm=lm,eyes=eyes,engine=engine,
+                                size=(source_w,source_h),png=backup.read_bytes(),
+                                mask=mask.read_bytes() if mask.exists() else None,
+                                spill=correction.read_bytes() if correction.exists() else None))
                 if _stop_requested():
+                    raise InterruptedError()
+                if source and (source.stat().st_mtime_ns!=stamp.st_mtime_ns or source.stat().st_size!=stamp.st_size):
+                    raise ValueError("Tệp nguồn đã thay đổi khi xử lý.")
+                if data["chk_cut"] and not source:
+                    identity=(data["expected_id"],meta["state"])
+                    if data.get("edit_mask"):
+                        with Image.open(backup) as original:
+                            rgb=np.asarray(original.convert("RGB"))
+                        alpha=np.frombuffer(mask.read_bytes(),np.uint8).reshape(source_h,source_w)
+                        self.after(0,self._ps_editor_ready,identity,rgb,alpha,color)
+                        return engine
+                    if self._mask_edit:
+                        saved_key,edited=self._mask_edit
+                        if saved_key!=identity or edited.shape!=(source_h,source_w):
+                            raise ValueError("Ảnh PS đã đổi. Nhấn Lấy từ PS rồi sửa lại vùng chọn.")
+                        mask.write_bytes(memoryview(edited))
+                        engine+=" · Đã sửa tay"
+                rotation=data["rot_tune"]
+                if data["auto_level"] and not data["manual_rot_override"]:
+                    rotation=self._compute_auto_rotation_deg(lm)
+                cfg.update(engine=engine,state=meta["state"],sourceW=source_w,sourceH=source_h,
+                    correction=str(correction) if correction.exists() else "",
+                    leftEyeX=eyes[0][0],leftEyeY=eyes[0][1],rightEyeX=eyes[1][0],rightEyeY=eyes[1][1],
+                    spec=dict(w=w,h=h),dpi=data["target_dpi"],eyeDist_pc=max(.05,data["sld_dist"]/100),
+                    eyeY_pc=max(.05,min(.95,1-data["sld_y"]/100)),shift=data["move_x"]/100,
+                    rotation=rotation,bright=data["bright_tune"],contrast=data["contrast_tune"],
+                    bgType=1,hexColor=bytes(color).hex(),caf=data["caf"] and not data["chk_cut"],
+                    sharp=data["sharp"],psd=data["psd"],previewPath=str(proof) if preview else "",
+                    reopen=not multi and data["chk_reopen"],keep=not multi and not data["chk_reopen"],
+                    folder=str(Path(data["save_dir"]).resolve()/time.strftime("%Y")/time.strftime("thang %m")),
+                    base=time.strftime("%d-%Hh%Mm%S")+"_PM_"+job[:12])
+                result=ps.run_pipeline("render_"+job,["PORTRAIT"],cfg,timeout=180)
+                if preview:
+                    with Image.open(proof) as im:
+                        im.thumbnail((1800,1800),Image.Resampling.LANCZOS)
+                        rgb=im.convert("RGB")
+                        image=QImage(rgb.tobytes(),rgb.width,rgb.height,3*rgb.width,QImage.Format_RGB888).copy()
+                    self.after(0,self._show_ps_render,data,image,engine)
+                else:
+                    if not multi:
+                        retain=True
+                        self.after(0,self.update_backup_ui,data["source_name"],str(backup))
+                    if not result:
+                        raise RuntimeError("Photoshop không trả về đường dẫn JPEG.")
+                return engine
+        finally:
+            if not preview:
+                self._proof_cache=None
+            if not retain:
+                backup.unlink(missing_ok=True)
+
+    def _bg_batch_worker(self,data):
+        self._bg_worker(dict(data,batch=True))
+
+    def _bg_worker(self,data):
+        try:
+            ps=PhotoshopBridge()
+            info=ps.active_info()
+            batch=data.get("batch",False)
+            if not batch:
+                if not info["count"]:
+                    self.after(0,self.reset_button)
+                    self.after(0,self._pick_preview_images)
                     return
-                filename = os.path.basename(file_path)
+                if info["id"]!=data.get("expected_id"):
+                    self.after(0,self.reset_button)
+                    self.after(0,self.load_active_ps_preview)
+                    return
+            data["source_name"]=info["name"]
+            data["history"]=info.get("history")
+            if data.get("preview"):
+                self._run_photo_pipeline(ps,data)
+                return
+            if batch:
+                files=sorted(f for f in Path(data["batch_dir"]).iterdir() if f.is_file() and
+                    f.suffix.lower() in (".jpg",".jpeg",".png",".tif",".tiff") and "_PM_" not in f.stem)
+            else:
+                files=[None]+list(data.get("selected_source_paths",[]))[1:]
+            multi=batch or len(files)>1
+            if not files:
+                raise ValueError("Thư mục không có ảnh phù hợp.")
+            success=fallback=0
+            for idx,source in enumerate(files,1):
+                if _stop_requested():
+                    raise InterruptedError()
+                self.after(0,self.set_status,f"Photoshop đang xử lý {idx}/{len(files)}…","blue")
                 try:
-                    self.after(
-                        0,
-                        lambda i=index, n=filename: self.set_status(f"Đang xử lý: {i}/{total} ({n})", "purple"),
-                    )
-                    with Image.open(file_path) as image:
-                        frame = np.array(image.convert("RGB"))
-
-                    job = f"batch_{index}_{uuid.uuid4().hex[:8]}"
-                    ok, _ = self._run_photo_pipeline(
-                        ps_app,
-                        job,
-                        frame,
-                        ui_data,
-                        src_path=str(Path(file_path).resolve()),
-                        close_after=True,
-                        reopen=False,
-                    )
-                    if ok:
-                        success += 1
-                except InterruptedError:
-                    return
-                except Exception as error:
-                    _log_error(f"Lỗi xử lý {filename}", error)
-
-            self.after(0, lambda: self.set_status(f"Xong! Đã xuất {success}/{total} ảnh.", "green"))
-            self.after(2000, self.reset_button)
-        except InterruptedError:
-            pass
-        except Exception as error:
-            _show_worker_error(self, "Lỗi batch", error)
-
-    def _bg_worker(self, ui_data):
-        try:
-            ps_app = PhotoshopBridge()
-            PhotoshopBridge.on_slow = lambda job, sec: self.after(
-                0,
-                lambda: self.set_status(
-                    f"Photoshop đang chạy '{job.split('_')[-1]}' đã {sec}s (bấm DỪNG nếu muốn hủy).",
-                    "orange",
-                ),
-            )
-
-            picked_files = ui_data.get("selected_source_paths") or []
-            if picked_files:
-                self._selected_source_paths = []
-                success, total = self._process_file_list(
-                    ps_app,
-                    picked_files,
-                    ui_data,
-                    reopen_single=bool(ui_data["chk_reopen"]),
-                )
-                if _stop_requested():
-                    return
-                self.after(0, lambda s=success, t=total: self.set_status(f"Hoàn tất {s}/{t} file đã chọn.", "green"))
-                self.after(0, self.reset_button)
-                self.after(0, self.load_active_ps_preview)
-                return
-
-            info=ps_app.active_info()
-            if not info["count"]:
-                self.after(0,self.reset_button)
-                self.after(0,self._pick_preview_images)
-                return
-            if not ui_data.get("expected_id") or ui_data["expected_id"]!=info["id"]:
-                self.after(0,self.reset_button)
-                self.after(0,self.load_active_ps_preview)
-                return
-            raw_name=info["name"]
-            job="single_"+uuid.uuid4().hex
-            backup_path=DATA_DIR/(job+"_backup.jpg")
-            frame=ps_app.snapshot(backup_path,info["id"])
-
-            if backup_path.exists():
-                self.after(0, lambda n=raw_name, p=str(backup_path): self.update_backup_ui(n, p))
-
-            if _stop_requested():
-                return
-
-            ok, err_msg = self._run_photo_pipeline(
-                ps_app,
-                job,
-                frame,
-                ui_data,
-                src_path="",
-                close_after=False,
-                reopen=bool(ui_data["chk_reopen"]),
-            )
-            if not ok:
-                raise ValueError(err_msg or "Không nhận diện được khuôn mặt")
-
-            self.after(0, lambda: self.set_status("Hoàn tất.", "green"))
+                    engine=self._run_photo_pipeline(ps,data,source,multi)
+                    fallback+=int(engine.startswith("MediaPipe"))
+                    success+=1
+                except (InterruptedError,TimeoutError,ConnectionError):
+                    raise
+                except Exception as exc:
+                    if not multi:
+                        raise
+                    _log_error(f"Bỏ qua {source or info['name']}",exc)
+            text=f"Đã xuất {success}/{len(files)}"
+            if fallback:
+                text+=f" · MediaPipe dự phòng {fallback} ảnh"
+            if success<len(files):
+                text+=" · Xem chinh_anh_ps_error.log"
             self.after(0,self.reset_button)
-            self.after(0,self.load_active_ps_preview)
+            self.after(0,self.set_status,text,"green" if success==len(files) else "orange")
         except InterruptedError:
-            pass
-        except Exception as error:
-            _show_worker_error(self, "Lỗi xử lý ảnh", error)
+            if not _stop_requested():
+                self.after(0,self._finish_stop)
+        except Exception as exc:
+            _show_worker_error(self,"Lỗi Photoshop",exc)
+        finally:
+            if _CANCEL_RUN.is_set() and not _APP_CLOSING.is_set():
+                self.after(0,self._finish_stop)
 
 
 class LocalPhotoApp(PhotoApp):
@@ -2183,6 +2284,7 @@ class LocalPhotoApp(PhotoApp):
         self._preview_timer.stop()
         if not self._selected_source_paths or self._running or self._is_closing: return
         if not self.chk_cut.isChecked():
+            self._want_editor=False
             self._show_plain()
             self.set_status("Ảnh gốc · Đã tắt tách nền","gray")
             return
@@ -2219,6 +2321,7 @@ class LocalPhotoApp(PhotoApp):
             data.update(cut_engine=self.cut_engine.currentIndex(),studio=self.studio_edges.isChecked())
             color=self._color(data)
         except ValueError as e:
+            self._want_editor=False
             self._show_plain()
             self.set_status(f"Chưa thay nền · {e}","orange")
             return
@@ -2249,7 +2352,15 @@ class LocalPhotoApp(PhotoApp):
                 self.canvas.update()
                 count=len(self._selected_source_paths)
                 self.set_status(f"Đã xem trước nền · Ảnh 1/{count} · Giữ So sánh để xem gốc","green")
+                if self._cache:
+                    key,crop,mask=self._cache
+                    if self._mask_edit and key!=self._mask_edit[0] and mask is not None:
+                        self.set_status("Khung đã đổi · Sửa lại vùng chọn trước khi xuất.","orange")
+                    if self._want_editor and mask is not None:
+                        self._want_editor=False
+                        self._open_editor(key,np.asarray(crop),np.asarray(mask),self._color(self._read_controls()))
             elif error:
+                self._want_editor=False
                 self._show_plain()
                 self.set_status("Chưa tách nền · "+error,"orange")
         if self._queued_preview:
@@ -2283,6 +2394,12 @@ class LocalPhotoApp(PhotoApp):
                 portrait_mask.checkpoint(stop)
                 self._cache=(key,crop,mask)
             if mask is None: return crop.copy(),None
+            if self._mask_edit and not data.get("folder_mode"):
+                saved_key,edited=self._mask_edit
+                if saved_key==key:
+                    mask=Image.fromarray(edited)
+                elif key[0]==saved_key[0] and self._running:
+                    raise ValueError("Khung hoặc ảnh đã thay đổi. Nhấn Sửa vùng chọn và Áp dụng lại.")
             return Image.composite(crop,Image.new("RGB",crop.size,color),mask),mask
 
     def _on_auto_level_toggled(self, checked):
@@ -2305,6 +2422,7 @@ class LocalPhotoApp(PhotoApp):
         if not paths:
             return
         try:
+            self._forget_mask()
             self._selected_source_paths = paths
             self._set_preview_source_frame(np.asarray(read_rgb(paths[0])))
             self.filename.setText(Path(paths[0]).name)
@@ -2356,6 +2474,8 @@ class LocalPhotoApp(PhotoApp):
         self._preview_timer.stop()
         self._queued_preview=False
         data["studio"]=self.studio_edges.isChecked()
+        self._want_editor=False
+        data["folder_mode"]=batch
         data["keep_mask"]=self.keep_mask.isChecked()
         if data["chk_cut"] and data["cut_engine"]==1:
             self.set_status("Đang chuẩn bị IS-Net…","blue")

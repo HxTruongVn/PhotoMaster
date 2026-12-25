@@ -137,6 +137,21 @@ def build(w,local,specs,themes,group):
     row(options,QLabel("Giao diện"),w.theme_combo)
     row(options,QLabel("Độ hiển thị"),w.sld_alpha)
     options.addWidget(w.chk_reopen)
+    if not local:
+        w.ps_options={}
+        for key,label,default in [
+                ("refine","Tinh chỉnh viền và giảm ám phông trơn",True),
+                ("sharp","Làm nét nhẹ vùng mắt",False),
+                ("caf","Lấp mép thiếu khi giữ nền gốc (Content-Aware)",False),
+                ("srgb","Chuyển sang sRGB trước khi xử lý",True),
+                ("psd","Lưu thêm PSD có lớp",False)]:
+            opt=QCheckBox(label)
+            opt.setChecked(default)
+            options.addWidget(opt)
+            w.ps_options[key]=opt
+        w.ps_options["caf"].setEnabled(False)
+        w.ps_options["srgb"].toggled.connect(w.ps_options["refine"].setEnabled)
+        w.ps_options["refine"].setToolTip("Áp dụng trong không gian sRGB. Tắt sRGB sẽ bỏ qua bước này.")
     if local:
         w.cut_engine=QComboBox()
         w.cut_engine.addItems(["Chân dung · MediaPipe","IS-Net · rembg (tùy chọn)"])
@@ -184,8 +199,21 @@ def build(w,local,specs,themes,group):
     body.addWidget(w.left,1)
     left=QVBoxLayout(w.left)
     left.setContentsMargins(12,14,12,12)
+    if not local:
+        w.preview_kind=QLabel("")
+        w.preview_kind.setAlignment(Qt.AlignCenter)
+        w.preview_kind.setStyleSheet("font-size:13px;font-weight:600;padding:2px")
+        left.addWidget(w.preview_kind)
     w.canvas=Canvas(w)
     left.addWidget(w.canvas,1)
+    w.edit_mask_btn=button("Sửa vùng chọn",call=w._edit_mask,tip="Dùng cọ giữ lại hoặc xóa vùng nền")
+    w.edit_mask_btn.setObjectName('blue')
+    if not local:
+        w.ps_render=button('Xem trước bằng Photoshop',call=w._ps_preview)
+        w.ps_render.setObjectName('blue')
+        row(left,w.ps_render,w.edit_mask_btn)
+    else:
+        left.addWidget(w.edit_mask_btn)
     compare=button('So sánh','compare',tip='Giữ để xem ảnh gốc')
     compare.pressed.connect(lambda:w.compare(True))
     compare.released.connect(lambda:w.compare(False))
@@ -215,6 +243,8 @@ def build(w,local,specs,themes,group):
     row(right,QLabel('Loại ảnh'),w.combo,dpi,QLabel('DPI')).setStretch(1,1)
     w.chk_cut=QCheckBox("Tách nền")
     w.chk_cut.setChecked(True)
+    if not local:
+        w.chk_cut.toggled.connect(lambda cut:w.ps_options["caf"].setEnabled(not cut))
     w.frame_bg_row=group(["Trắng","Xanh","Tùy chỉnh"])
     w.bg_mode=w.frame_bg_row
     row(right,w.chk_cut,None,w.bg_mode)

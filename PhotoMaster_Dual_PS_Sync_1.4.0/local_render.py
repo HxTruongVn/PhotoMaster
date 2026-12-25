@@ -9,7 +9,7 @@ def read_rgb(path):
     with Image.open(path) as src:
         return ImageOps.exif_transpose(src).convert("RGB")
 
-def render(src, preview_size, lm, p, color, mask_fn=None):
+def transform_frame(src, preview_size, lm, p, color):
     if not lm or lm["face_count"] != 1:
         raise ValueError("Ảnh cần đúng một khuôn mặt")
     w, h = p["spec"]["w"], p["spec"]["h"]
@@ -26,8 +26,12 @@ def render(src, preview_size, lm, p, color, mask_fn=None):
     mx, my = (lm["lx"]+lm["rx"])/2, (lm["ly"]+lm["ry"])/2
     sx, sy = src.width/pw, src.height/ph
     inverse = (sx*a,sx*b,sx*(mx-a*x-b*y),-sy*b,sy*a,sy*(my+b*x-a*y))
-    out = src.transform((w,h), Image.Transform.AFFINE, inverse,
+    return src.transform((w,h), Image.Transform.AFFINE, inverse,
                         resample=Image.Resampling.BICUBIC, fillcolor=color)
+
+
+def render(src, preview_size, lm, p, color, mask_fn=None):
+    out = transform_frame(src, preview_size, lm, p, color)
     contrast = max(.2,1+p["final_contrast"]/100)
     bright = p["final_bright"]*1.2
     if bright or contrast != 1:
