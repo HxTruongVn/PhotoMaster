@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: dark; --bg:#202124; --panel:#292b2f; --panel2:#24262a; --line:#41444a; --text:#f1f3f4; --muted:#aeb4bd; --blue:#4b9bea; --green:#35c780; --amber:#f2b84b; --red:#ef6a65; }
+    body { margin:0; padding:12px; background:var(--bg); color:var(--text); font:12px/1.45 "Segoe UI",Arial,sans-serif; }
+    button { border:1px solid var(--line); border-radius:6px; padding:7px 9px; background:#35383e; color:var(--text); font:inherit; cursor:pointer; }
+    button:hover { background:#41454c; border-color:#626873; }
+    button:disabled { opacity:.48; cursor:default; }
+    .top { display:flex; align-items:center; gap:9px; margin-bottom:10px; }
+    .brand { font-size:14px; font-weight:700; letter-spacing:.2px; }
+    .version { margin-left:auto; color:var(--muted); font-size:10px; }
+    .card { padding:10px; margin:8px 0; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+    .status-row { display:flex; align-items:center; gap:8px; }
+    .dot { width:10px; height:10px; flex:none; border-radius:50%; background:var(--red); box-shadow:0 0 0 3px #ef6a651a; }
+    .dot.ok { background:var(--green); box-shadow:0 0 0 3px #35c7801a; }
+    .dot.busy { background:var(--amber); box-shadow:0 0 0 3px #f2b84b1a; }
+    #statusText { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #stepText { color:var(--muted); margin-top:5px; min-height:17px; overflow-wrap:anywhere; }
+    .progress { height:4px; border-radius:5px; background:#41444a; overflow:hidden; margin-top:8px; }
+    .progress > i { display:block; height:100%; width:0; background:var(--blue); transition:width .2s; }
+    .section-title { margin:0 0 7px; color:#dfe3e8; font-weight:700; }
+    .actions { display:flex; flex-wrap:wrap; gap:6px; width:100%; }
+    .actions button { display:block; visibility:visible; min-height:30px; flex:1 1 42%; }
+    .actions .primary { flex:1 0 100%; width:100%; padding:9px; background:#a9470a; border-color:#d8752a; font-weight:700; font-size:13px; }
+    .primary:hover { background:#c85a11; }
+    .path { color:var(--muted); font-size:10px; margin-top:8px; overflow-wrap:anywhere; }
+    .path strong { color:#e6e9ed; }
+    .checks { display:grid; grid-template-columns:1fr auto; gap:4px 10px; }
+    .checks span:nth-child(odd) { color:var(--muted); }
+    .check-value { text-align:right; }
+    .good { color:var(--green); } .warn { color:var(--amber); } .bad { color:var(--red); }
+    details summary { cursor:pointer; font-weight:700; color:#e3e7ec; }
+    .diag-buttons { display:flex; gap:6px; margin:8px 0; }
+    .diag-buttons button { flex:1; }
+    #diagLog { margin:7px 0 0; max-height:125px; overflow:auto; padding:7px; white-space:pre-wrap; overflow-wrap:anywhere; color:#c8ced6; background:var(--panel2); border-radius:5px; font:10px/1.4 Consolas,monospace; }
+    .help { color:var(--muted); font-size:10px; margin:7px 0 0; }
+    .tools-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .tools-head .section-title { margin:0; }
+    #btnAddPythonTool { white-space:nowrap; background:#285d88; border-color:#3d83bd; }
+    #pythonToolsList { display:flex; flex-direction:column; gap:7px; margin-top:9px; }
+    .tools-empty { color:var(--muted); font-size:10px; padding:8px; background:var(--panel2); border-radius:5px; }
+    .tool-row { display:flex; flex-direction:column; gap:5px; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--panel2); min-width:0; }
+    .tool-name { width:100%; min-width:0; border:1px solid var(--line); border-radius:4px; padding:6px; color:var(--text); background:#303238; font:inherit; }
+    .tool-file { color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
+    .tool-actions { display:flex; flex-wrap:wrap; gap:5px; }
+    .tool-actions button { flex:1 1 auto; min-width:0; padding:5px 7px; font-size:10px; }
+    .tool-actions .tool-run { background:#285d43; border-color:#39865e; font-weight:700; }
+    .tool-actions .tool-remove { color:#ffaaa5; }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+  <header class="top"><div class="brand">PhotoMaster Bridge</div><div id="pluginVersion" class="version">3.2 · PS</div></header>
+  <section class="card" aria-live="polite">
+    <div class="status-row"><span id="dot" class="dot"></span><div id="statusText">Đang khởi tạo kết nối…</div></div>
+    <div id="stepText">Đang kiểm tra Python và Photoshop</div>
+    <div class="progress" aria-label="Tiến trình"><i id="progressBar"></i></div>
+  </section>
+  <section class="card">
+    <div class="section-title">Thao tác</div>
+    <div class="actions">
+      <button id="btnLaunchPy" class="primary">▶ Mở Photo Master / Chạy (F2)</button>
+      <button id="btnReconnect">↻ Kết nối lại</button>
+      <button id="btnPickPy">📂 Chọn file Python…</button>
+    </div>
+    <div id="pyPathText" class="path"><strong>File .pyw:</strong> chưa đồng bộ</div>
+    <p class="help">Khi đã kết nối, nút chính gửi lệnh chạy sang ứng dụng Python. F2 có thể phụ thuộc cửa sổ đang nhận bàn phím.</p>
+  </section>
+  <section class="card" id="pythonToolsCard">
+    <div class="tools-head">
+      <div class="section-title">Công cụ Python bổ sung</div>
+      <button id="btnAddPythonTool" type="button">+ Thêm file</button>
+    </div>
+    <div id="pythonToolsList"><div class="tools-empty">Đang tải danh sách công cụ…</div></div>
+    <p class="help">Mỗi file .py hoặc .pyw được thêm sẽ tạo một nút chạy riêng. Xóa ở đây chỉ gỡ khỏi danh sách, không xóa file trên máy.</p>
+  </section>
+  <section class="card">
+    <div class="section-title">Kiểm tra nhanh</div>
+    <div class="checks">
+      <span>WebSocket</span><b id="diagSocket" class="check-value">Đang kiểm tra</b>
+      <span>Photoshop</span><b id="diagPs" class="check-value">Chưa kiểm tra</b>
+      <span>Tài liệu đang mở</span><b id="diagDocs" class="check-value">—</b>
+      <span>File Python</span><b id="diagPython" class="check-value">Chưa kiểm tra</b>
+      <span>Địa chỉ</span><b class="check-value">127.0.0.1:8765</b>
+    </div>
+  </section>
+  <details class="card" id="diagnostics">
+    <summary>Hỗ trợ &amp; chẩn đoán</summary>
+    <p class="help">Nếu không kết nối: mở Photo Master trên Windows, xác nhận plugin đang được nạp, thử kết nối lại và kiểm tra firewall/cổng 8765.</p>
+    <div class="diag-buttons"><button id="btnRunDiag">Chạy kiểm tra</button><button id="btnCopyDiag">Sao chép báo cáo</button></div>
+    <pre id="diagLog">Chưa có bản ghi. Mở mục này và chọn “Chạy kiểm tra”.</pre>
+  </details>
+  <script src="bridge_panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+const vm=require('vm'),assert=require('assert'),src=require('fs').readFileSync('PhotoMasterBridge/bridge_panel.js','utf8');
+(async()=>{
+const sent=[],timers=[];
+let socket,opens=0;
+class WS{constructor(){socket=this;this.readyState=1} send(x){sent.push(JSON.parse(x))}}
+WS.OPEN=1;WS.CONNECTING=0;
+const app={documents:[],open:async entry=>{opens++;app.activeDocument={id:1,name:'Ảnh 1.psd'};app.documents.push(app.activeDocument);return app.activeDocument}};
+let ctx={require:()=>({app,core:{executeAsModal:async fn=>fn({})},storage:{localFileSystem:{getEntryWithUrl:async path=>({isFile:true})}},entrypoints:{setup(){}}}),document:{getElementById:()=>null,addEventListener(){}},localStorage:{getItem:()=>null},WebSocket:WS,setTimeout:fn=>timers.push(fn),clearTimeout(){}};
+const hostRequire=ctx.require;
+const modules={};
+ctx.require=function(id){
+ if(!id.startsWith('./')) return hostRequire(id);
+ if(!(id in modules)){
+   let module={exports:{}};
+   const content=require('fs').readFileSync('PhotoMasterBridge/'+id,'utf8');
+   vm.runInNewContext('(function(module,require){'+content+'\n})',ctx)(module,ctx.require);
+   modules[id]=module.exports;
+ }
+ return modules[id];
+};
+vm.runInNewContext(src,ctx);
+socket.onopen()
+assert(sent[0].id===0)
+await ctx.handleRunPipeline({jobId:'open',reqId:'open',items:['open_src','require_doc','doc_info'],config:{srcPath:'C:/Ảnh 1.psd',returnInfo:true}})
+assert.equal(JSON.parse(sent.at(-1).result).id,1)
+assert.equal(opens,1)
+timers.shift()()
+assert.equal(sent.at(-1).id,1)
+app.activeDocument={id:2,name:'Ảnh 1.psd'}
+timers.shift()()
+assert.equal(sent.at(-1).id,2)
+app.activeDocument.activeHistoryState={id:42}
+timers.shift()()
+assert.equal(sent.at(-1).history,42)
+await ctx.handleRunPipeline({jobId:'test',items:['require_doc'],config:{expectedId:1}})
+assert(!sent.at(-1).ok)
+app.documents=[]
+timers.shift()()
+assert.equal(sent.at(-1).id,0)
+const remembered=new Map()
+ctx.localStorage.getItem=k=>remembered.get(k)
+ctx.localStorage.setItem=(k,v)=>remembered.set(k,v)
+ctx.localStorage.removeItem=k=>remembered.delete(k)
+const selected={nativePath:"X:/Ảnh mới/PhotoMaster_Photoshop.pyw",isFile:true}
+const storage=vm.runInNewContext("fs",ctx)
+storage.getFileForOpening=async()=>selected
+storage.createPersistentToken=async()=> "selected"
+socket.onmessage({data:JSON.stringify({type:"sync_path",pyPath:"Y:/other.pyw"})})
+assert(!ctx.getSavedPyPath())
+await ctx.launchPythonTool(true)
+assert.equal(ctx.getSavedPyPath(),selected.nativePath)
+socket.onmessage({data:JSON.stringify({type:"sync_path",pyPath:"Z:/other.pyw"})})
+assert.equal(ctx.getSavedPyPath(),selected.nativePath)
+console.log('PASS: saved UXP path, JS open, tab sync, stale ID rejected, empty PS')
+})()

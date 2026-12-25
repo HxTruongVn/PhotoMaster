@@ -1,0 +1,201 @@
+PHOTO MASTER 3.3.0 • Windows 10/11 x64
+
+CÀI VÀ CHẠY
+1. Giải nén cả thư mục vào nơi có quyền ghi. Không chép .venv từ máy khác.
+2. Mở Setup.cmd để xem trình hướng dẫn bất cứ lúc nào. Hai tệp Start_Standalone.cmd
+   và Start_Photoshop.cmd tự mở hướng dẫn khi cần. Khi đã sẵn sàng, chúng mở thẳng app.
+   Nếu máy chưa có Python 3.10–3.12 x64 kèm Tcl/Tk, bấm OK để tải Python 3.12.10
+   từ python.org. Chương trình kiểm tra chữ ký và cài cho tài khoản hiện tại.
+   Bấm Cancel để dừng trước khi tải. Không đóng cửa sổ lệnh khi đang cài.
+3. Chọn Độc lập hoặc Kết nối Photoshop. Bấm Cài đặt / sửa lỗi nếu được yêu cầu.
+   Cần Internet khi tải thư viện. Hai chế độ dùng chung .venv trong thư mục ứng dụng.
+   IS-Net là phần tùy chọn. Sau khi kiểm tra xong hãy bấm Mở Photo Master hoặc Mở cùng Photoshop.
+4. Bản Photoshop cần thêm Bridge. Bấm Cài UXP để mở trang hướng dẫn Adobe.
+   Tìm manifest.json và Tìm tệp .pyw mở vị trí tệp, đồng thời chép đường dẫn
+   để dán bằng Ctrl+V trong hộp chọn. Nếu không tự tìm được Photoshop, bấm Chọn PS…
+   và trỏ đến Photoshop.exe. Dùng Start_Photoshop.cmd khi Windows chưa liên kết .pyw.
+   Trạng thái từng kết nối chỉ xác nhận Bridge đã gửi dữ liệu trước đó.
+   Nếu Bridge bị gỡ, mở Setup.cmd và chọn Kết nối Photoshop để xem lại hướng dẫn.
+
+DI CHUYỂN
+Đóng ứng dụng và Photoshop, chuyển cả thư mục. Giữ cấu trúc bên trong. Khi đổi vị trí
+một bản đã cài bằng 3.2, Setup đề nghị tạo lại .venv và đổi tên môi trường cũ thành
+.venv-old-… để dự phòng. Khi sang máy khác, giải nén ZIP gốc thay vì chép .venv cũ.
+Nạp lại manifest.json theo vị trí mới và bấm Chọn file Python trong Bridge để chọn lại
+PhotoMaster_Photoshop.pyw. Nếu bản cũ còn trên máy, Unload Bridge cũ trước.
+Có thể đặt biến PHOTOMASTER_PYTHON trỏ đến python.exe tùy chọn cho Setup.
+
+CÀI ĐẶT VÀ THƯ MỤC XUẤT
+• Bản 3.3 dùng lại Bridge 3.2. Nếu di chuyển ứng dụng, cập nhật đường dẫn .pyw.
+• Lần đầu không có thư mục xuất định sẵn. Chọn Lưu vào hoặc đợi đến khi xuất.
+  Nếu hủy chọn, app dừng xuất. Nếu thư mục không còn, chọn lại khi xuất.
+• Mở Cài đặt bằng bánh răng hoặc Ctrl+, kể cả khi đang ở Mini.
+  Nhớ thiết lập lần dùng cuối được bật sẵn. Khi đóng app bình thường, ứng dụng
+  lưu vị trí, kích thước, chế độ cửa sổ, nơi lưu, khổ, DPI, màu nền, các thanh
+  điều chỉnh và tùy chọn xử lý. Góc do tự cân bằng được tính lại theo từng ảnh.
+• Lưu làm mặc định ghi lại bộ thiết lập hiện tại và tắt chế độ nhớ lần cuối.
+  Sau đó thay đổi tạm thời sẽ không ghi đè mặc định. Bấm lại để thay mặc định.
+  Bật lại Nhớ thiết lập lần dùng cuối để tiếp tục lưu tự động.
+• Cửa sổ khi mở có thể theo cấu hình hoặc luôn là Tiêu chuẩn, Mini, Phóng to.
+  Lựa chọn này ưu tiên hơn trạng thái trong cấu hình đã lưu.
+• Thư mục JSON mở thư mục cấu hình riêng của tài khoản Windows. Hai chế độ dùng
+  standalone.json và photoshop.json. Để chỉnh tay hoặc khôi phục ban đầu, mở thư mục,
+  đóng app rồi sửa hoặc đổi tên tệp tương ứng. Tệp JSON hỏng được đổi tên .bad-…json.
+  Không lưu ảnh, vùng chọn, danh sách khách hay chế độ chạy hàng loạt vào cấu hình.
+
+ẢNH ĐỆM
+• Ảnh độc lập được xoay theo EXIF, chuyển về RGB 8 bit, dùng ICC nếu có.
+  Ảnh RGB không gắn ICC được xem là sRGB. Phần trong suốt được ghép trên trắng.
+  Với CMYK thiếu ICC, dùng Photoshop nếu cần kiểm soát màu in.
+• PSD và PSB mở qua Photoshop. Bridge tạo bản sao gộp lớp đang hiện, gồm cả
+  chỉnh sửa chưa lưu đã xác nhận. Ảnh đệm không giữ lớp. F2 dựng trên bản sao
+  từ tài liệu Photoshop. Nút sRGB vẫn quyết định chuyển màu khi xuất bằng PS.
+• Mỗi phiên giữ tối đa ba nguồn gần nhất trong thư mục tạm, mỗi nguồn có
+  source.png nguyên kích thước, preview.png cạnh dài tối đa 640 px và session.json.
+  mask.png và mask_edit.png được tạo khi có mặt nạ tương ứng. Bản sao khôi phục
+  sau xuất được giữ riêng. Tệp tạm được dọn khi thoát bình thường.
+• Ảnh lớn có thể tốn thời gian và dung lượng ổ tạm khi lấy ảnh lần đầu.
+  Khi Photoshop bận, nếu đã có ảnh trên cùng tab, app giữ bản xem cũ và chặn xuất.
+  Không có ảnh đệm ở lần mở đầu thì phải chờ Photoshop.
+Khi Photoshop đang chờ thao tác Crop, chuyển sang Photoshop. Nhấn Enter để
+áp dụng hoặc Esc để hủy. App tự thử đọc lại ảnh khi Photoshop rảnh.
+Nếu một lệnh mở tệp hoặc xuất ảnh bị chặn, hãy chạy lại thủ công sau khi kiểm tra.
+Với lô ảnh bị dừng, kiểm tra các ảnh đã lưu trước khi tiếp tục.
+
+KHỞI ĐỘNG
+• PhotoMaster_Standalone.pyw mở chế độ độc lập.
+• PhotoMaster_Photoshop.pyw chạy cùng Photoshop. Chọn tệp này trong Bridge.
+• PhotoMaster.pyw và chinh_anh.pyw là hai lối mở tương thích với tên cũ.
+• Các tệp .py trong photomaster là thành phần nội bộ. Mở bằng tệp .pyw ở ngoài.
+
+CẬP NHẬT BRIDGE
+1. Đóng Photo Master cũ. Trong UXP Developer Tool, Unload Bridge cũ.
+2. Nạp PhotoMasterBridge/manifest.json từ gói mới. Nếu cùng ID đã có trong danh sách
+   phát triển, bỏ mục cũ khỏi danh sách rồi thêm bản mới. Giữ đầy đủ cả 5 tệp Bridge.
+3. Mở panel PhotoMaster Bridge trong Photoshop 25.0 trở lên. Nếu đường dẫn đã lưu
+   mở app cũ, đóng app cũ. Nhấn Chọn file Python và chọn PhotoMaster_Photoshop.pyw.
+4. Đợi báo kết nối. Khi PS trống, dùng Mở ảnh hoặc F2. Kiểm tra lại khung rồi F2 để xuất.
+Dùng Bridge 3.2 để theo dõi lịch sử chỉnh sửa. Không chạy đồng thời hai Bridge trên cổng 8765.
+
+XEM NHANH TRONG PHOTOSHOP
+• Mở ảnh hoặc chọn Lấy từ PS. Khi Tách nền được bật và có một khuôn mặt,
+  app tự dùng MediaPipe của bản độc lập trên ảnh thu nhỏ. Nhãn phía trên ảnh
+  cho biết đang xem nhanh hay đang xem kết quả do Photoshop dựng.
+• Đổi màu, dịch khung, xoay và chỉnh sáng dùng lại mặt nạ. Khi có mặt nạ đã
+  sửa bằng cọ hoặc mặt nạ từ bản PS phù hợp, xem nhanh ưu tiên mặt nạ đó.
+• Bấm Xem trước bằng Photoshop để kiểm tra viền, màu và hiệu ứng trước khi in.
+  Khi đổi thông số, app quay về xem nhanh. F2 luôn dùng quy trình xuất Photoshop.
+  Mặt nạ xem nhanh không được ghi vào tài liệu hoặc chuyển thẳng sang bước xuất.
+• Bản xem nhanh không mô phỏng ICC, nét mắt hay lấp mép Content-Aware.
+  Bridge tự theo dõi lịch sử trên cùng tab PS. Nhấn Lấy từ PS để làm mới thủ công.
+
+SỬA VÙNG CHỌN
+Nhấn Sửa vùng chọn. Cả hai chế độ đều tô trên ảnh nguồn trước khi căn khung.
+• + Giữ lại phục hồi tóc, tai hoặc vai bị thiếu. − Xóa nền loại phần nền còn sót.
+• Nhấn giữ chuột trái và tô. Chuột phải tạm đảo chức năng cọ. Chọn cỡ và độ mềm.
+• Lăn chuột để phóng ngay vị trí con trỏ. Giữ nút giữa để di chuyển ảnh.
+• Phủ đỏ vùng xóa giúp kiểm tra viền. Mặt nạ trắng đen hiện vùng giữ bằng màu trắng.
+  Ảnh gốc chỉ để xem. Chọn lại Nền đã chọn để xem kết quả khi tô.
+• Ctrl+Z hoàn tác, Ctrl+Y làm lại, Ctrl+0 vừa khung. Về mask AI bỏ các nét sửa.
+  Hủy giữ kết quả trước khi mở cửa sổ. Áp dụng cập nhật bản xem trước, F2 xuất ảnh.
+• Nét sửa được giữ trong phiên cho ảnh hiện tại. Khi chọn nhiều ảnh, chỉ ảnh đầu
+  nhận nét sửa. Chế độ thư mục dùng mặt nạ tự động cho từng tệp.
+• Đổi màu nền, chỉnh sáng, xoay và đổi khung vẫn giữ nét tô trên cùng nguồn.
+  Nếu đã sửa tay, bấm Về mask AI rồi Áp dụng để lấy lại kết quả của bộ tách hiện tại.
+  Nếu thay nội dung trong Photoshop, nhấn Lấy từ PS. Nếu thay tệp gốc trên ổ đĩa,
+  hãy mở lại tệp. Thay nguồn sẽ làm mất nét sửa chưa xuất.
+• Muốn lưu mặt nạ, bật Lưu thêm mặt nạ PNG ở bản độc lập hoặc Lưu thêm PSD ở bản PS.
+
+CHẾ ĐỘ ĐỘC LẬP
+Mở ảnh → xem khung → Lưu vào → Xuất ảnh.
+F2 chỉ dùng khi cửa sổ app độc lập đang được chọn. Có thể chọn nhiều ảnh
+hoặc chọn xử lý hàng loạt theo thư mục (không quét thư mục con).
+Bấm Lưu vào để chọn thư mục xuất ảnh.
+JPEG có hậu tố _PM_ và mã riêng. Chế độ thư mục bỏ qua các tên đầu ra này.
+Chỉ xử lý ảnh phát hiện đúng một mặt. Vùng ngoài ảnh được đệm màu nền
+(trắng nếu tắt tách nền). Tách nền dùng MediaPipe. Không xuất layer PSD.
+Preset giữ số pixel như bản cũ, DPI ghi vào metadata JPEG. Khi nhập kích thước
+mới theo cm, số pixel được tính theo DPI. Giới hạn đầu ra 24 MP, tối đa 16.000 px mỗi cạnh.
+Kiểm tra kích thước in và viền tóc trước khi dùng cho cả lô.
+
+CHẾ ĐỘ PHOTOSHOP
+Dùng WebSocket 127.0.0.1 cổng 8765. Đổi thư mục xuất bằng nút Lưu vào.
+1. Mở ảnh trong PS hoặc nhấn Mở ảnh. Bản xem nhanh tự cập nhật nền.
+2. Chỉnh nền, tỉ lệ mặt và vị trí. Nhấn Xem trước bằng Photoshop ở dưới khung.
+   Kiểm tra viền tóc, tai, hai vai. Giữ So sánh để xem ảnh đầu vào.
+   Đổi thông số sẽ trở về khung tạm. Nhấn xem trước lại để thấy kết quả PS.
+3. F2 xuất JPEG chất lượng 12 kèm hồ sơ màu nếu tài liệu có hồ sơ. Nơi lưu là
+   thư mục đã chọn / năm / thang MM. Tên có giờ và mã riêng để tránh ghi đè.
+   Xem trước dùng PNG trước nén JPEG, hiển thị tối đa 1800 px cạnh dài.
+   Lưu tạm tối đa một bộ dữ liệu xem trước tới 96 MiB để dùng lại mặt nạ.
+   Nhấn Lấy từ PS để buộc lấy lại ảnh và bỏ bộ nhớ tạm.
+4. Chế độ ảnh đơn, bỏ Mở lại bản lưu để giữ bản làm việc có lớp đang mở.
+   Nếu bật Mở lại bản lưu, bản làm việc được đóng và PS mở JPEG đã xuất.
+   Bản gốc vẫn mở. Bật Lưu thêm PSD để giữ các lớp mới trên đĩa.
+   Bản sao dùng nội dung hiển thị đã gộp, RGB 8 bit. Các lớp cũ thuộc tài liệu gốc.
+   Làm lại ảnh gốc dùng PNG tạm đã gộp trong phiên hiện tại.
+
+BÁNH RĂNG
+• Tinh chỉnh viền và sRGB bật sẵn. Select Subject chạy trước khi thu nhỏ ảnh.
+  Nếu vùng chọn trống, bất thường hoặc bỏ mắt, app thử MediaPipe và ghi nhật ký.
+  Lọc sáng cục bộ cho viền tóc, giảm ám phông ở pixel bán trong suốt trên phông trơn.
+  Tắt sRGB sẽ bỏ tinh chỉnh và chuyển đổi sang sRGB khi xuất. Ảnh nguồn ngoài RGB
+  vẫn đổi sang RGB. Không tự chọn ICC máy in. Khung tạm chỉ mang tính tham khảo.
+• Nét mắt, lấp mép và lưu PSD mặc định tắt. Nét mắt dùng Unsharp Mask trên lớp riêng.
+  Lấp mép bằng Content-Aware chỉ dùng khi bỏ Tách nền. Vùng thiếu có thể được tổng hợp
+  không đúng. Luôn kiểm tra trước khi in. Không dùng để tái tạo vùng mặt bị thiếu.
+• Khi xử lý theo thư mục, app mở và đóng các tệp do app tự mở ở mỗi bước. Bỏ qua tệp
+  đã mở sẵn nếu PS trả về tab cũ. Nhật ký photomaster_errors.log ghi lỗi từng ảnh.
+  Hủy không xóa tệp đã lưu. Tài liệu lớn có thể chậm và tốn RAM, PSD có giới hạn định dạng.
+
+KIỂM TRA LẦN ĐẦU
+Dùng một ảnh thử có nhiều lớp và thay đổi chưa lưu. Bật PSD, thử trắng và xanh.
+So ảnh xem trước với JPEG ở 100% trong PS, kiểm tra nền, vị trí mắt, kích thước,
+DPI, lớp ảnh gốc và mask trong PSD. Sau đó thử tắt tách nền, xoay vài độ và bật lấp mép.
+Bản này đã thử giao diện và mô phỏng Bridge, chưa chạy trực tiếp trên Photoshop Windows.
+
+
+Nếu không mở được, chạy lại tệp .cmd và kiểm tra thông báo hoặc setup.log.
+Nhật ký nằm cạnh tệp chạy trong photomaster_startup.log và photomaster_errors.log.
+
+GIAO DIỆN STUDIO
+• Nhấn tên Photo Master hoặc nhấp đúp nền thanh tiêu đề để đổi giữa Standard và Mini.
+• Kéo trên ảnh để dịch ngang/dọc. Lăn chuột để đổi tỉ lệ mặt. Các nút –/+ chỉ phóng ảnh xem trước.
+• 100% ở đây là vừa khung xem. Giữ So sánh để xem ảnh gốc. Ctrl+0 để vừa khung.
+• Ctrl+O mở ảnh. Ctrl+R chạy. Ctrl+Z / Ctrl+Y hoàn tác và làm lại các thanh chỉnh trên ảnh.
+• Nhấn bánh răng để đổi giao diện, độ hiển thị, mở lại bản lưu và chọn bản gốc trong chế độ PS.
+• Nhấn Thư mục Icon để mở bộ SVG. Thay file cùng tên, giữ định dạng SVG, khởi động lại app.
+
+TÁCH NỀN ĐỘC LẬP
+Trong Cài đặt (bánh răng), chọn phương pháp tách rồi đóng hộp thoại.
+Bật Tách nền, mở ảnh, chọn Trắng, Xanh hoặc Tùy chỉnh. Chờ dòng Đã xem trước nền trước khi kiểm tra.
+- Chân dung dùng MediaPipe có sẵn. Mỗi ảnh được phân tích theo hai chiều, tốn thêm CPU.
+- IS-Net là lựa chọn bổ sung. Không kèm trọng số. Nếu đã có rembg, onnxruntime và
+  isnet-general-use.onnx trong thư mục .u2net của người dùng hoặc U2NET_HOME,
+  có thể thử trực tiếp. Nếu có rembg nhưng thiếu trọng số, chạy trong terminal
+  bằng đúng môi trường Python của app, khi có mạng và muốn tải mô hình qua rembg:
+  .\.venv\Scripts\python.exe tools\download_isnet.py
+  rembg có thể tải lại trọng số nếu bản cục bộ không hợp lệ.
+  Nếu thư viện hoặc mô hình chưa có, chọn lại Chân dung. App không tự cài phần bổ sung IS-Net.
+- Bật Lưu thêm mặt nạ PNG nếu muốn xem vùng chọn. Trong thư mục lưu JPEG, mở Masks.
+  Trắng là phần giữ lại, đen là nền, xám là mép bán trong suốt. Đây là ảnh xám riêng.
+- Chế độ và tùy chọn lưu mask áp dụng trong phiên hiện tại. Với ảnh nhiều tóc mảnh,
+  kiểm tra thành phẩm ở 100% trước khi chạy hàng loạt. Giới hạn cạnh dài khi lọc là 2800 px.
+
+XEM TRƯỚC NỀN • CHẾ ĐỘ ĐỘC LẬP
+Khi chọn nhiều ảnh, khung hiển thị ảnh đầu tiên. Khi chạy theo thư mục, từng ảnh được xử lý riêng.
+Sau khi thay đổi khung, ảnh chưa tách nền hiển thị tạm trong khi đang tính. Chờ dòng trạng thái
+xác nhận cập nhật. Đổi màu nền dùng lại mask. JPEG có thể khác nhẹ do nén và kích thước hiển thị.
+Giữ So sánh để xem ảnh gốc. Bỏ tích Tách nền để xem ảnh đã căn chỉnh với nền gốc.
+Tùy chọn Tinh chỉnh viền trên phông trơn bật sẵn trong bánh răng, dùng khi hai bên ảnh có màu
+nền ổn định. Nếu mất chi tiết áo cùng màu phông, thử tắt tùy chọn để so sánh trước khi xuất.
+Với máy yếu hoặc ảnh lớn, cập nhật đầu tiên có thể lâu hơn vì dùng độ phân giải đầu ra.
+
+
+ĐỒNG BỘ TÀI LIỆU PS
+• Khi kết nối, app lấy ảnh hiện hành. Mở ảnh trong app sẽ mở bằng Photoshop trước.
+• Khi Photoshop trống, nhấn F2 để chọn ảnh. Kiểm tra preview rồi bấm F2 để xuất.
+• Chuyển tab hoặc đóng ảnh trong PS sẽ cập nhật preview khi app rảnh. Nếu sửa nội dung
+  trên cùng tab, nhấn Lấy từ PS để làm mới. Đổi tab sẽ bỏ danh sách nhiều ảnh đang chờ.
+• Khi chọn nhiều ảnh, ảnh đầu mở ngay, các ảnh tiếp theo mở lần lượt khi xuất.
+• Không đổi tab khi đang xuất. Nếu có lỗi, lưu lại các tài liệu cần giữ trước khi đóng.

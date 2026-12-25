@@ -1,0 +1,5 @@
+Photo Master cần Python 3.10–3.12 x64 có Tcl/Tk để mở trình thiết lập. Chưa tìm thấy phiên bản phù hợp.
+
+Bấm OK để tải Python 3.12.10 từ python.org, kiểm tra chữ ký, cài cho tài khoản Windows hiện tại và đăng ký mở tệp .pyw.
+
+Bấm Cancel để dừng. Nếu đã có Python ở vị trí riêng, đặt biến PHOTOMASTER_PYTHON trỏ đến python.exe rồi mở lại Setup.
