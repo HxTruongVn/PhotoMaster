@@ -56,7 +56,7 @@ def worker(events, check):
 class Wizard:
     def __init__(self, root, mode):
         self.root = root
-        root.title("Photo Master   •   Thiết lập 3.5")
+        root.title("Photo Master   •   Thiết lập 3.6")
         root.configure(bg=PAPER)
         self.mode = tk.StringVar(value=mode)
         self.busy = self.ready = self.waiting = False
@@ -64,7 +64,7 @@ class Wizard:
         head = tk.Frame(root, bg=INK, padx=24, pady=15)
         head.pack(fill="x")
         self.label(head, "Photo Master", 18, WHITE, True, INK).pack(side="left")
-        self.label(head, "THIẾT LẬP    /    3.5", 10, "#b5d8ff", True, INK).pack(side="right")
+        self.label(head, "THIẾT LẬP    /    3.6", 10, "#b5d8ff", True, INK).pack(side="right")
         body = tk.Frame(root, bg=PAPER, padx=20, pady=12)
         body.pack(fill="both", expand=True)
         options = tk.Frame(body, bg=PAPER)
@@ -261,7 +261,7 @@ class Wizard:
             if cfg.FROZEN and not bridge.identical(self.plugin_dir):
                 if not messagebox.askokcancel(
                     "Kiểm tra Bridge",
-                    "Bridge đã chọn khác bản đi kèm. Để mở EXE, hãy dùng Bridge 3.5. Bấm OK để chọn và kiểm tra bản cài.",
+                    "Bridge đã chọn khác bản đi kèm. Để mở EXE, hãy dùng Bridge 3.6. Bấm OK để chọn và kiểm tra bản cài.",
                     parent=self.root,
                 ):
                     return False

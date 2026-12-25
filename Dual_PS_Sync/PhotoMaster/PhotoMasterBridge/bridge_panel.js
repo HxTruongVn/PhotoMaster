@@ -294,25 +294,6 @@ try {
   });
 } catch (e) { addLog("Lỗi đăng ký UXP: "+e,"error"); }
 
-function watchTabs(socketObj) {
-  let last = "";
-  function poll() {
-    if (ws !== socketObj || !isWsOpen()) return;
-    try {
-      if (!currentJob) {
-        const info = activeInfo();
-        const sig = JSON.stringify([info.id, info.name, info.history]);
-        if (sig !== last) {
-          sendJson({type:"active_doc", ...info});
-          last = sig;
-        }
-      }
-    } catch (_) { /* transient during open/close; retry */ }
-    setTimeout(poll, 600);
-  }
-  poll();
-}
-
 // ======================
 // ĐIỀU PHỐI WEBSOCKET & EXECUTE AS MODAL
 // ======================
@@ -428,7 +409,7 @@ function connectWs() {
     reconnectAttempts = 0;
     autoPending = false;
     fastUntil = 0;
-    watchTabs(socketObj);
+    sendJson({type:"bridge_ready"});
     addLog("Đã kết nối Photo Master sau " + (Date.now()-loadedAt) + " ms kể từ khi nạp plugin");
     setUi("ok", "Đã kết nối Photo Master", "Nhấn F2 trong Ps hoặc bấm nút để chạy");
   };

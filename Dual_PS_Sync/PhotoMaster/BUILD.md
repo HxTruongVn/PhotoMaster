@@ -1,4 +1,4 @@
-# Photo Master 3.5 • phát triển và phát hành Windows x64
+# Photo Master 3.6 • phát triển và phát hành Windows x64
 
 Gói này chỉ chứa mã nguồn và cấu hình build. Không có EXE, bộ cài đã biên dịch hoặc CCX. Có thể tiếp tục dùng các tệp .cmd và .pyw cũ.
 
@@ -35,7 +35,7 @@ Build dùng .build-venv riêng, không cài PyInstaller vào .venv chạy app. N
 
 ## Bridge và các chế độ mở
 
-1. Nếu dùng Bridge cũ, chọn Unload trong UXP Developer Tool. Mở Setup.cmd → Kết nối Photoshop → Chọn nơi cài… và chọn thư mục Bridge đang dùng. Đồng ý cập nhật lên 3.5 rồi Load lại. Nếu cài mới, chọn thư mục cha ổn định bên ngoài ứng dụng, Add Plugin bằng manifest.json tại nơi đã chép, sau đó Load.
+1. Nếu dùng Bridge cũ, chọn Unload trong UXP Developer Tool. Mở Setup.cmd → Kết nối Photoshop → Chọn nơi cài… và chọn thư mục Bridge đang dùng. Đồng ý cập nhật lên 3.6 rồi Load lại. Nếu cài mới, chọn thư mục cha ổn định bên ngoài ứng dụng, Add Plugin bằng manifest.json tại nơi đã chép, sau đó Load.
 2. Chọn Photo Master… trong panel và chỉ tới PhotoMaster_Photoshop.pyw khi phát triển. Khi chuyển sang bản phát hành, chọn PhotoMaster.exe trong thư mục ứng dụng đã cài hoặc bản onefile. Không chọn PhotoMaster_Setup.exe, python.exe hay main.py.
 3. Nếu đổi vị trí ứng dụng, chọn lại đường dẫn trong panel. Khi vị trí plugin không đổi, không cần chép lại Bridge. Nút đồng bộ chỉ hiển thị đường dẫn, không tự thay tệp đã được người dùng xác nhận.
 4. EXE mở không tham số chọn Photoshop khi phát hiện tiến trình Photoshop.exe, còn lại mở Độc lập. Điều này áp dụng cả khi nhấp đúp bằng tay. Dùng --standalone hoặc --photoshop để ép chế độ. --setup mở hướng dẫn Bridge cho bản đóng gói và không cài Python. Bản phát hành này dùng Bridge dạng nguồn, chưa triển khai cài plugin qua CCX.

@@ -1,4 +1,6 @@
-# Photo Master 3.5.0
+# Photo Master 3.6.0
+
+Bridge 3.6 bỏ kiểm tra tab định kỳ. Nhấp khung xem trước để kiểm tra tài liệu sau khi quay lại từ Photoshop, hoặc nhấn Lấy từ PS để buộc làm mới. Xem HUONG_DAN.txt để cập nhật plugin.
 
 Bản mã nguồn. Đọc **BUILD.md** để chạy main.py, kiểm tra tài nguyên hoặc tạo bản phát hành sau này. Lệnh build.cmd mặc định chỉ kiểm tra, không tạo EXE.
 
@@ -17,13 +19,13 @@ Chọn thư mục cha để chép 5 tệp vào PhotoMasterBridge, hoặc chọn 
 
 ## Thiết lập cá nhân
 
-Mở bánh răng hoặc Ctrl+, để chọn chế độ khởi động. Thư mục JSON mở nơi lưu cấu hình của tài khoản Windows. Độc lập dùng standalone.json, Photoshop dùng photoshop.json. Khi đóng ứng dụng, last ghi nhận trạng thái mới nhất. Nút Lưu làm mặc định ghi vào pinned và chuyển remember về false. startup cho phép chọn remember, standard, mini hoặc maximized. Đóng ứng dụng trước khi sửa JSON thủ công. Để chọn EXE hãy cập nhật Bridge lên 3.5.
+Mở bánh răng hoặc Ctrl+, để chọn chế độ khởi động. Thư mục JSON mở nơi lưu cấu hình của tài khoản Windows. Độc lập dùng standalone.json, Photoshop dùng photoshop.json. Khi đóng ứng dụng, last ghi nhận trạng thái mới nhất. Nút Lưu làm mặc định ghi vào pinned và chuyển remember về false. startup cho phép chọn remember, standard, mini hoặc maximized. Đóng ứng dụng trước khi sửa JSON thủ công. Để chọn EXE hãy cập nhật Bridge lên 3.6.
 
 ## Môi trường
 
 Mở Setup.cmd để xem hướng dẫn. Các tệp Start_*.cmd tự bật hướng dẫn khi cần. Bộ khởi động tìm Python x64 3.10–3.12, hỏi trước khi cài Python 3.12.10 kèm Tcl/Tk nếu thiếu, tạo .venv và cài phần còn thiếu trong requirements.txt. Cần mạng khi tải. Chi tiết trong HUONG_DAN.txt.
 
-Bridge 3.5 có thể gọi PhotoMaster.exe hoặc PhotoMaster_Photoshop.pyw. Tệp này chuyển đến cùng bộ khởi động. Không mang .venv sang máy mới. Để tạo lại môi trường lỗi, đóng ứng dụng, đổi tên .venv và chạy .cmd.
+Bridge 3.6 có thể gọi PhotoMaster.exe hoặc PhotoMaster_Photoshop.pyw. Tệp này chuyển đến cùng bộ khởi động. Không mang .venv sang máy mới. Để tạo lại môi trường lỗi, đóng ứng dụng, đổi tên .venv và chạy .cmd.
 
 Các mô-đun core/image_source.py, core/image_normalizer.py, core/image_cache.py quản lý nguồn và bộ đệm riêng mỗi phiên. Không dùng PNG xem trước 640 px để xuất ảnh. PSD và PSB cần Photoshop.
 
@@ -44,7 +46,7 @@ Các đường dẫn Python dưới đây nằm trong thư mục **photomaster/*
 | LocalPhotoApp | standalone/window.py, standalone/renderer.py | Xem trước và xuất trên máy |
 | Phần Photoshop trong PhotoApp | photoshop/window.py, photoshop/renderer.py | Điều phối tác vụ Photoshop và dựng lệnh UXP |
 | ps_edges.py | photoshop/selection.py | Kiểm tra vùng chọn, tinh chỉnh viền và giảm ám màu |
-| Đồng bộ Photoshop | photoshop/windows_host.py, photoshop/document_sync.py, photoshop/quick_preview.py | Theo dõi Photoshop, tài liệu hiện hành và bản xem nhanh |
+| Đồng bộ Photoshop | photoshop/windows_host.py, photoshop/document_sync.py, photoshop/quick_preview.py | Kiểm tra tài liệu khi người dùng tương tác và tạo bản xem nhanh |
 | PhotoshopBridge và _UxpWsServer | photoshop/bridge.py, photoshop/websocket_server.py | Lệnh tài liệu và kết nối WebSocket |
 
 Ở cấp ngoài, **PhotoMasterBridge/index.js** cũ được tách thành **bridge_panel.js** cho panel và kết nối, **file_access.js** cho đường dẫn, **portrait_pipeline.js** cho thao tác ảnh. Giữ nguyên ID plugin và giao thức bản 2.1. Công cụ prepare_isnet.py chuyển thành tools/download_isnet.py. Bộ SVG nằm trong Icon/.
@@ -53,7 +55,7 @@ Các đường dẫn Python dưới đây nằm trong thư mục **photomaster/*
 
 - Thêm khổ ảnh tại core/presets.py. Preset cũ giữ số pixel cố định, thay DPI sẽ đổi kích thước in. Khổ nhập thủ công không trùng tên preset sẽ tính pixel từ cm và DPI.
 - Mặt nạ gắn với tệp nguồn hoặc ID tài liệu và trạng thái lịch sử PS. Ở bản độc lập, ảnh và mặt nạ đi qua cùng phép biến đổi. Việc phân tích ảnh gốc trước khi cắt có thể cho viền khác bản 2.2.
-- Nét sửa được giữ trong phiên, không tự lưu thành dự án. Bridge theo dõi lịch sử thay đổi trên cùng tab. Kiểm tra kích thước in thật và vùng tóc trước khi xuất hàng loạt.
+- Nét sửa được giữ trong phiên, không tự lưu thành dự án. Bridge chỉ đọc tài liệu theo yêu cầu. Kiểm tra kích thước in thật và vùng tóc trước khi xuất hàng loạt.
 - Thêm xử lý ảnh vào bộ xử lý tương ứng. Tránh truy cập widget từ luồng nền. Nếu đổi giao thức UXP, cập nhật cả hai phía.
 
 ## Kiểm tra

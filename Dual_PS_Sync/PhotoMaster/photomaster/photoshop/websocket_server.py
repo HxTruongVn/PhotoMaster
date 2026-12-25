@@ -43,7 +43,6 @@ class _UxpWsServer:
         self._started = False
         self.on_connection_changed = None
         self.on_trigger_run = None
-        self.active_notice = None
 
     def is_connected(self):
         return self._connected.is_set()
@@ -245,7 +244,6 @@ class _UxpWsServer:
 
         with self._client_lock:
             old_sock = self._client_sock
-            self.active_notice = None
             self._client_sock = sock
             self._connected.set()
         if old_sock is not None:
@@ -271,12 +269,12 @@ class _UxpWsServer:
                     continue
                 mtype = msg.get("type")
                 req_id = msg.get("reqId")
-                if mtype == "active_doc" and sock is self._client_sock:
+                if mtype in ("bridge_ready", "active_doc") and sock is self._client_sock:
                     if not confirmed:
                         from tools.installation import mark_connected
+
                         mark_connected()
                         confirmed = True
-                    self.active_notice = (int(msg.get("id") or 0), str(msg.get("name") or ""), msg.get("history"))
                 elif mtype == "progress":
                     self._last_step = msg.get("step", "")
                 elif mtype == "done" and req_id:

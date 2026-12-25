@@ -20,23 +20,23 @@ ctx.require=function(id){
 };
 vm.runInNewContext(src,ctx);
 socket.onopen()
-assert(sent[0].id===0)
+assert.deepEqual(sent,[{type:'bridge_ready'}]);assert.equal(timers.length,0)
 await ctx.handleRunPipeline({jobId:'open',reqId:'open',items:['open_src','require_doc','doc_info'],config:{srcPath:'C:/Ảnh 1.psd',returnInfo:true}})
 assert.equal(JSON.parse(sent.at(-1).result).id,1)
 assert.equal(opens,1)
-timers.shift()()
-assert.equal(sent.at(-1).id,1)
+const before=sent.length
 app.activeDocument={id:2,name:'Ảnh 1.psd'}
-timers.shift()()
-assert.equal(sent.at(-1).id,2)
-app.activeDocument.activeHistoryState={id:42}
-timers.shift()()
-assert.equal(sent.at(-1).history,42)
+for(let i=0;i<150;i++)app.activeDocument.activeHistoryState={id:i}
+assert.equal(sent.length,before)
+assert.equal(timers.length,0)
+socket.onmessage({data:JSON.stringify({type:'run_pipeline',jobId:'docinfo',reqId:'read1',config:{returnInfo:true}})})
+assert.equal(JSON.parse(sent.at(-1).result).history,149)
+assert.equal(JSON.parse(sent.at(-1).result).id,2)
 await ctx.handleRunPipeline({jobId:'test',items:['require_doc'],config:{expectedId:1}})
 assert(!sent.at(-1).ok)
 app.documents=[]
-timers.shift()()
-assert.equal(sent.at(-1).id,0)
+socket.onmessage({data:JSON.stringify({type:'run_pipeline',jobId:'docinfo',reqId:'read2',config:{returnInfo:true}})})
+assert.equal(JSON.parse(sent.at(-1).result).id,0)
 const remembered=new Map()
 ctx.localStorage.getItem=k=>remembered.get(k)
 ctx.localStorage.setItem=(k,v)=>remembered.set(k,v)
@@ -60,5 +60,5 @@ await ctx.launchPythonTool(true)
 assert(filter.includes("exe") && filter.includes("pyw"))
 assert.equal(launched.length,1)
 assert.equal(launched[0].split(String.fromCharCode(92)).join("/"),executable.nativePath)
-console.log('PASS: EXE launch, saved UXP path, JS open, tab sync, stale ID rejected, empty PS')
+console.log('PASS: EXE launch, saved UXP path, JS open, no polling, explicit tab check, stale ID rejected, empty PS')
 })()

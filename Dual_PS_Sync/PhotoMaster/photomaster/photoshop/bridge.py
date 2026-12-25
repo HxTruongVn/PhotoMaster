@@ -103,7 +103,7 @@ class PhotoshopBridge:
             "docinfo", ["doc_info"], {"returnInfo": True}, settle_delay=0, timeout=10
         )
         if not raw.startswith("{") or json.loads(raw).get("bridge") != 2:
-            raise RuntimeError("Cần cập nhật plugin PhotoMaster Bridge 3.5.0 trong gói này.")
+            raise RuntimeError("Cần cập nhật plugin PhotoMaster Bridge 3.6.0 trong gói này.")
         return json.loads(raw)
 
     def open_document(self, path):

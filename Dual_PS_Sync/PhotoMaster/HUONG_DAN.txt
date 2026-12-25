@@ -1,4 +1,16 @@
-PHOTO MASTER 3.5.0 • Windows 10/11 x64
+PHOTO MASTER 3.6.0 • Windows 10/11 x64
+
+BẢN PHOTOSHOP 3.6 • XEM THEO THAO TÁC
+• Khi kết nối hoặc chỉnh ảnh trong Photoshop, Photo Master không tự lấy tài liệu.
+  Đổi tab, đổi lịch sử, rê chuột hay chuyển tiêu điểm không kích hoạt chụp ảnh.
+• Khi quay lại, nhấp khung xem trước, thanh chỉnh ảnh hoặc mở rộng từ Mini.
+  App kiểm tra tài liệu một lần. Nếu ID và lịch sử vẫn khớp, app dùng ảnh đã có.
+  Nút Lấy từ PS luôn yêu cầu ảnh mới. Mở ảnh vẫn mở tệp đã chọn trong Photoshop.
+• Khi đang Crop hoặc Transform, hoàn tất hoặc hủy thao tác rồi bấm Lấy từ PS.
+  Nếu tài liệu đã đổi, F2 chỉ cập nhật trước. Kiểm tra khung rồi bấm F2 lần nữa.
+• Nâng cấp từ 3.5: Unload Bridge cũ, chạy Setup.cmd → Kết nối Photoshop →
+  Chọn nơi cài… → chọn thư mục Bridge đang dùng, đồng ý cập nhật rồi Load lại.
+  Trỏ Chọn Photo Master… tới PhotoMaster_Photoshop.pyw trong gói mới.
 
 CÀI VÀ CHẠY
 1. Giải nén cả thư mục vào nơi có quyền ghi. Không chép .venv từ máy khác.
@@ -40,7 +52,7 @@ Unload plugin cũ và nạp lại manifest.json từ vị trí mới trong UXP D
 Có thể đặt biến PHOTOMASTER_PYTHON trỏ đến python.exe tùy chọn cho Setup.
 
 CÀI ĐẶT VÀ THƯ MỤC XUẤT
-• Dùng Bridge 3.5 để chọn .pyw hoặc .exe. Xem BUILD.md trước khi đóng gói.
+• Dùng Bridge 3.6 để chọn .pyw hoặc .exe. Xem BUILD.md trước khi đóng gói.
 • Lần đầu không có thư mục xuất định sẵn. Chọn Lưu vào hoặc đợi đến khi xuất.
   Nếu hủy chọn, app dừng xuất. Nếu thư mục không còn, chọn lại khi xuất.
 • Mở Cài đặt bằng bánh răng hoặc Ctrl+, kể cả khi đang ở Mini.
@@ -72,7 +84,7 @@ CÀI ĐẶT VÀ THƯ MỤC XUẤT
   Khi Photoshop bận, nếu đã có ảnh trên cùng tab, app giữ bản xem cũ và chặn xuất.
   Không có ảnh đệm ở lần mở đầu thì phải chờ Photoshop.
 Khi Photoshop đang chờ thao tác Crop, chuyển sang Photoshop. Nhấn Enter để
-áp dụng hoặc Esc để hủy. App tự thử đọc lại ảnh khi Photoshop rảnh.
+áp dụng hoặc Esc để hủy. Sau đó bấm Lấy từ PS. Không có lệnh thử lại tự động.
 Nếu một lệnh mở tệp hoặc xuất ảnh bị chặn, hãy chạy lại thủ công sau khi kiểm tra.
 Với lô ảnh bị dừng, kiểm tra các ảnh đã lưu trước khi tiếp tục.
 
@@ -89,7 +101,7 @@ CẬP NHẬT BRIDGE
 3. Mở panel PhotoMaster Bridge trong Photoshop 25.0 trở lên. Nếu đường dẫn đã lưu
    mở app cũ, đóng app cũ. Nhấn Chọn Photo Master và chọn PhotoMaster_Photoshop.pyw.
 4. Đợi báo kết nối. Khi PS trống, dùng Mở ảnh hoặc F2. Kiểm tra lại khung rồi F2 để xuất.
-Dùng Bridge 3.5 để theo dõi lịch sử chỉnh sửa. Không chạy đồng thời hai Bridge trên cổng 8765.
+Dùng Bridge 3.6 để tắt kiểm tra tài liệu định kỳ. Không chạy đồng thời hai Bridge trên cổng 8765.
 
 XEM NHANH TRONG PHOTOSHOP
 • Mở ảnh hoặc chọn Lấy từ PS. Khi Tách nền được bật và có một khuôn mặt,
@@ -101,7 +113,7 @@ XEM NHANH TRONG PHOTOSHOP
   Khi đổi thông số, app quay về xem nhanh. F2 luôn dùng quy trình xuất Photoshop.
   Mặt nạ xem nhanh không được ghi vào tài liệu hoặc chuyển thẳng sang bước xuất.
 • Bản xem nhanh không mô phỏng ICC, nét mắt hay lấp mép Content-Aware.
-  Bridge tự theo dõi lịch sử trên cùng tab PS. Nhấn Lấy từ PS để làm mới thủ công.
+  Nhấn Lấy từ PS nếu cần lấy lại ảnh ngay, kể cả khi lịch sử không đổi.
 
 SỬA VÙNG CHỌN
 Nhấn Sửa vùng chọn. Cả hai chế độ đều tô trên ảnh nguồn trước khi căn khung.
@@ -134,7 +146,7 @@ Kiểm tra kích thước in và viền tóc trước khi dùng cho cả lô.
 
 CHẾ ĐỘ PHOTOSHOP
 Dùng WebSocket 127.0.0.1 cổng 8765. Đổi thư mục xuất bằng nút Lưu vào.
-1. Mở ảnh trong PS hoặc nhấn Mở ảnh. Bản xem nhanh tự cập nhật nền.
+1. Mở ảnh trong PS rồi bấm vào khung xem trước của Photo Master hoặc nhấn Mở ảnh trong app.
 2. Chỉnh nền, tỉ lệ mặt và vị trí. Nhấn Xem trước bằng Photoshop ở dưới khung.
    Kiểm tra viền tóc, tai, hai vai. Giữ So sánh để xem ảnh đầu vào.
    Đổi thông số sẽ trở về khung tạm. Nhấn xem trước lại để thấy kết quả PS.

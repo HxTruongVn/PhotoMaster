@@ -90,7 +90,7 @@ class Canvas(QWidget):
                 p.drawText(
                     self.rect(),
                     Qt.AlignCenter,
-                    "Mở ảnh để xem trước" if self.owner.local else "Mở ảnh hoặc lấy từ Photoshop",
+                    "Mở ảnh để xem trước" if self.owner.local else "Bấm vào đây để lấy ảnh từ Photoshop",
                 )
                 return
             size = pix.size().scaled(self.size(), Qt.KeepAspectRatio) * self.zoom
