@@ -13,7 +13,7 @@ from . import installation as cfg, bridge_install as bridge
 from .setup_environment import run_app
 
 HELP = "https://developer.adobe.com/photoshop/uxp/2022/guides/devtool/installation/"
-LOG = cfg.ROOT / "setup.log"
+LOG = (cfg.USER_DIR / "logs" / "launcher.log") if cfg.FROZEN else cfg.ROOT / "setup.log"
 INK, GRAY, BLUE = "#162c43", "#425973", "#065db7"
 WHITE, PAPER = "#ffffff", "#eef3f8"
 
@@ -56,7 +56,7 @@ def worker(events, check):
 class Wizard:
     def __init__(self, root, mode):
         self.root = root
-        root.title("Photo Master   •   Thiết lập 3.4")
+        root.title("Photo Master   •   Thiết lập 3.5")
         root.configure(bg=PAPER)
         self.mode = tk.StringVar(value=mode)
         self.busy = self.ready = self.waiting = False
@@ -64,7 +64,7 @@ class Wizard:
         head = tk.Frame(root, bg=INK, padx=24, pady=15)
         head.pack(fill="x")
         self.label(head, "Photo Master", 18, WHITE, True, INK).pack(side="left")
-        self.label(head, "THIẾT LẬP    /    3.4", 10, "#b5d8ff", True, INK).pack(side="right")
+        self.label(head, "THIẾT LẬP    /    3.5", 10, "#b5d8ff", True, INK).pack(side="right")
         body = tk.Frame(root, bg=PAPER, padx=20, pady=12)
         body.pack(fill="both", expand=True)
         options = tk.Frame(body, bg=PAPER)
@@ -86,7 +86,10 @@ class Wizard:
 
         app = self.card(body, "01    Môi trường ứng dụng")
         self.label(
-            app, f"Python {sys.version.split()[0]}   •   Dùng chung .venv cho cả hai chế độ"
+            app,
+            "Photo Master đã đóng gói • Dùng môi trường đi kèm"
+            if cfg.FROZEN
+            else f"Python {sys.version.split()[0]}   •   Dùng chung .venv cho cả hai chế độ",
         ).pack(anchor="w")
         path = ttk.Entry(app, textvariable=self.path_var(), state="readonly", width=72)
         path.pack(fill="x", pady=(7, 8))
@@ -108,7 +111,7 @@ class Wizard:
         for step in (
             "1. Chọn thư mục cha để chép Bridge hoặc chọn thư mục Bridge đã có.",
             "2. Mở Photoshop. Trong UXP Developer Tool, chọn Add Plugin → manifest.json tại nơi cài → Load.",
-            "3. Mở PhotoMaster Bridge → Chọn file Python… → PhotoMaster_Photoshop.pyw.",
+            f"3. Mở PhotoMaster Bridge → Chọn Photo Master… → {cfg.APP_PS.name}.",
         ):
             self.label(self.uxp, step).pack(anchor="w")
         row = tk.Frame(self.uxp, bg=WHITE)
@@ -117,7 +120,7 @@ class Wizard:
             ("Cài UXP", lambda: webbrowser.open(HELP)),
             ("Chọn PS…", self.select_ps),
             ("Tìm manifest.json", self.locate_bridge),
-            ("Tìm tệp .pyw", lambda: self.locate(cfg.APP_PS)),
+            ("Tìm ứng dụng", lambda: self.locate(cfg.APP_PS)),
         ]:
             self.button(row, title, callback).pack(side="left", padx=(0, 6))
         self.link = self.label(self.uxp, "", 10, BLUE, True)
@@ -134,7 +137,10 @@ class Wizard:
         root.geometry(
             f"+{max(0, (root.winfo_screenwidth() - root.winfo_reqwidth()) // 2)}+{max(0, (root.winfo_screenheight() - root.winfo_reqheight()) // 3)}"
         )
-        self.start(True)
+        if cfg.FROZEN:
+            self.finish(0)
+        else:
+            self.start(True)
         root.after(120, self.poll)
 
     def path_var(self):
@@ -252,6 +258,14 @@ class Wizard:
 
     def require_bridge(self):
         if self.plugin_dir and bridge.valid(self.plugin_dir):
+            if cfg.FROZEN and not bridge.identical(self.plugin_dir):
+                if not messagebox.askokcancel(
+                    "Kiểm tra Bridge",
+                    "Bridge đã chọn khác bản đi kèm. Để mở EXE, hãy dùng Bridge 3.5. Bấm OK để chọn và kiểm tra bản cài.",
+                    parent=self.root,
+                ):
+                    return False
+                return self.choose_bridge()
             return True
         return self.choose_bridge()
 
@@ -364,6 +378,9 @@ class Wizard:
         if ps and not self.require_bridge():
             return
         if not self.ready:
+            if cfg.FROZEN:
+                self.finish(0)
+                return
             self.start(False)
             return
         try:

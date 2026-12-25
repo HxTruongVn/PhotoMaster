@@ -9,7 +9,8 @@ import threading
 import time
 import uuid
 
-from photomaster.runtime import APP_DIR, _stop_requested
+from photomaster.runtime import _stop_requested
+from photomaster.paths import PS_ENTRY
 
 UXP_WS_HOST = "127.0.0.1"
 UXP_WS_PORT = 8765
@@ -255,7 +256,7 @@ class _UxpWsServer:
         self._notify_connection(True)
         confirmed = False
         try:
-            self.send_json({"type": "sync_path", "pyPath": str(APP_DIR / "PhotoMaster_Photoshop.pyw")})
+            self.send_json({"type": "sync_path", "pyPath": str(PS_ENTRY)})
         except Exception:
             pass
 

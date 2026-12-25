@@ -5,7 +5,6 @@ import threading
 from functools import lru_cache
 from pathlib import Path
 
-APP_DIR = Path(__file__).resolve().parents[1]
 _APP_CLOSING = threading.Event()
 _CANCEL_RUN = threading.Event()
 

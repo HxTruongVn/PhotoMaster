@@ -15,7 +15,7 @@ if exist ".venv\Scripts\python.exe" (
 :wizard
 call :detect
 if defined PM_PY goto launch
-powershell.exe -NoProfile -STA -Command "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms; $note=Get-Content -Raw -Encoding UTF8 -LiteralPath 'tools\python_prompt.txt'; if ([Windows.Forms.MessageBox]::Show($note, 'Photo Master 3.4 - Setup', 'OKCancel', 'Question') -ne 'OK') {exit 2}"
+powershell.exe -NoProfile -STA -Command "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms; $note=Get-Content -Raw -Encoding UTF8 -LiteralPath 'tools\python_prompt.txt'; if ([Windows.Forms.MessageBox]::Show($note, 'Photo Master 3.5 - Setup', 'OKCancel', 'Question') -ne 'OK') {exit 2}"
 if "%errorlevel%"=="2" goto done
 if errorlevel 1 goto failed
 echo Python 3.10-3.12 x64 not found. Installing Python 3.12.10 for this user...

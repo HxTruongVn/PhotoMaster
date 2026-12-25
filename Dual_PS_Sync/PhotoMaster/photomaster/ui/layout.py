@@ -1,4 +1,4 @@
-from pathlib import Path
+from photomaster.paths import icons
 
 from PySide6.QtCore import QRect, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import (
@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-ICONS = Path(__file__).resolve().parents[2] / "Icon"
+ICONS = icons()
 
 
 def icon(key):

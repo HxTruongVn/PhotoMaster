@@ -301,7 +301,7 @@ class DocumentSyncMixin:
         if self._editing_mask or self._running or self._preview_grabbing:
             return
         if not PhotoshopBridge.is_connected():
-            self.set_status("Kết nối PhotoMaster Bridge 3.2 trước khi mở ảnh.", "orange")
+            self.set_status("Kết nối PhotoMaster Bridge 3.5 trước khi mở ảnh.", "orange")
             return
         paths, _ = QFileDialog.getOpenFileNames(
             self,

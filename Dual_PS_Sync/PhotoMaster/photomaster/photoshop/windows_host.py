@@ -23,10 +23,13 @@ class _PROCESSENTRY32W(ctypes.Structure):
 
 def _is_photoshop_running():
     try:
-        snapshot = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
-        if snapshot == ctypes.c_void_p(-1).value:
+        kernel = ctypes.windll.kernel32
+        kernel.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+        snapshot = kernel.CreateToolhelp32Snapshot(0x00000002, 0)
+        if not snapshot or snapshot == ctypes.c_void_p(-1).value:
             return False
         try:
+            snapshot = ctypes.c_void_p(snapshot)
             entry = _PROCESSENTRY32W()
             entry.dwSize = ctypes.sizeof(_PROCESSENTRY32W)
             if not ctypes.windll.kernel32.Process32FirstW(snapshot, ctypes.byref(entry)):

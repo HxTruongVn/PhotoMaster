@@ -62,13 +62,13 @@ function setCheck(el, text, cls = "") {
 function updatePyPathLabel(pyPath) {
   if (!pyPathEl) return;
   if (!pyPath) {
-    pyPathEl.textContent = "File .pyw: chưa đồng bộ";
+    pyPathEl.textContent = "Ứng dụng: chưa đồng bộ";
     pyPathEl.title = "";
     return;
   }
   const clean = String(pyPath).replace(/\//g, "\\");
   const shortName = clean.split("\\").pop() || clean;
-  pyPathEl.textContent = `File .pyw: ${shortName}`;
+  pyPathEl.textContent = `Ứng dụng: ${shortName}`;
   pyPathEl.title = clean;
 }
 
@@ -116,9 +116,9 @@ async function getMainPythonEntry() {
   }
   return null;
 }
-async function pickPythonEntry() {
+async function pickPythonEntry(primary=false) {
   let picked=null;
-  try { picked=await fs.getFileForOpening({types:["pyw","py"]}); }
+  try { picked=await fs.getFileForOpening({types:primary?["exe","pyw","py"]:["pyw","py"]}); }
   catch (_) { picked=await fs.getFileForOpening(); }
   const entry=Array.isArray(picked)?picked[0]:picked;
   return entry && entry.nativePath ? entry : null;
@@ -132,13 +132,14 @@ async function launchPythonTool(forcePick=false, automatic=false) {
     let entry=forcePick?null:await getMainPythonEntry();
     if (automatic && (isWsOpen() || (ws && ws.readyState === WebSocket.CONNECTING))) return;
     if (automatic && !entry) {
-      addLog("Chưa có đường dẫn hợp lệ. Bấm Chọn file Python để thiết lập tự mở.", "warn");
+      addLog("Chưa có đường dẫn hợp lệ. Bấm Chọn Photo Master để thiết lập tự mở.", "warn");
       return;
     }
     if (!entry) {
-      setUi("busy","Chọn chương trình Python chính...","Chọn PhotoMaster_Photoshop.pyw");
-      entry=await pickPythonEntry();
-      if (!entry) { setUi("","Chưa chọn file Python","Đã hủy chọn chương trình chính"); return; }
+      setUi("busy","Chọn Photo Master...","Chọn PhotoMaster.exe hoặc PhotoMaster_Photoshop.pyw");
+      entry=await pickPythonEntry(true);
+      if (!entry) { setUi("","Chưa chọn ứng dụng","Đã hủy chọn chương trình chính"); return; }
+      if (!/\.(exe|pyw|py)$/i.test(entry.nativePath)) throw Error("Chọn PhotoMaster.exe hoặc PhotoMaster_Photoshop.pyw");
       await saveMainPythonEntry(entry);
       if (isWsOpen()) {
         setUi("ok","Đã lưu vị trí ứng dụng","Đã kết nối. Đường dẫn mới dùng cho lần mở tiếp theo.");
@@ -147,7 +148,7 @@ async function launchPythonTool(forcePick=false, automatic=false) {
     }
     const winPath=entry.nativePath.replace(/\//g,"\\");
     setUi("busy","Đang khởi chạy Photo Master...",winPath);
-    addLog("Yêu cầu mở Python sau " + (Date.now()-loadedAt) + " ms");
+    addLog("Yêu cầu mở Photo Master sau " + (Date.now()-loadedAt) + " ms");
     const error = await shell.openPath(winPath, "Mở chương trình Photo Master đã chọn để kết nối với Photoshop.");
     if (error) throw new Error(error);
     addLog("Đã yêu cầu Windows mở chương trình chính: "+winPath);
@@ -156,11 +157,11 @@ async function launchPythonTool(forcePick=false, automatic=false) {
       reconnectAttempts=0;
       connectWs();
     }
-  } catch(err) { setUi("","Lỗi mở chương trình Python",err.message||String(err)); addLog("Không mở được chương trình chính: "+(err.message||err),"error"); }
+  } catch(err) { setUi("","Lỗi mở Photo Master",err.message||String(err)); addLog("Không mở được chương trình chính: "+(err.message||err),"error"); }
   finally { setTimeout(()=>{isLaunchingPy=false;},1200); }
 }
 if (btnLaunchPy) btnLaunchPy.addEventListener("click",()=>{
-  if(isWsOpen()){addLog("Người dùng bấm Chạy; gửi trigger_run tới Python");sendJson({type:"trigger_run"});setUi("busy","Đã gửi lệnh chạy","Đang chờ Python xác nhận");}
+  if(isWsOpen()){addLog("Người dùng bấm Chạy; gửi trigger_run tới Python");sendJson({type:"trigger_run"});setUi("busy","Đã gửi lệnh chạy","Đang chờ ứng dụng xác nhận");}
   else launchPythonTool(false);
 });
 if (btnPickPy) btnPickPy.addEventListener("click",()=>launchPythonTool(true));
@@ -229,10 +230,10 @@ async function runDiagnostics() {
   try {
     const exists = await fileExists(path);
     setCheck(diagPythonEl, exists ? "Tìm thấy" : "Không truy cập được", exists ? "good" : "warn");
-    addLog(`Kiểm tra file Python: ${exists ? "tìm thấy" : "không thấy/không có quyền"} (${path || "trống"})`, exists ? "info" : "warn");
+    addLog(`Kiểm tra ứng dụng: ${exists ? "tìm thấy" : "không thấy/không có quyền"} (${path || "trống"})`, exists ? "info" : "warn");
   } catch (e) {
     setCheck(diagPythonEl, "Lỗi kiểm tra", "bad");
-    addLog(`Lỗi kiểm tra đường dẫn Python: ${e.message || e}`, "error");
+    addLog(`Lỗi kiểm tra đường dẫn ứng dụng: ${e.message || e}`, "error");
   }
   try {
     const version = app?.version || "không rõ";
@@ -258,7 +259,7 @@ if (btnCopyDiag) btnCopyDiag.addEventListener("click", async () => {
     `Timestamp: ${new Date().toISOString()}`,
     `Endpoint: ${WS_URL}`,
     `WebSocket: ${isWsOpen() ? "connected" : "disconnected"}`,
-    `Python path: ${getSavedPyPath()}`,
+    `App path: ${getSavedPyPath()}`,
     `Current job: ${currentJob || "none"}`,
     `Last error: ${lastError || "none"}`,
     "--- Event log ---",
@@ -341,7 +342,7 @@ async function handleRunPipeline(msg) {
         if (config && config.expectedId && activeInfo().id !== config.expectedId)
           throw new Error("Tab Photoshop đã thay đổi. Hãy lấy lại ảnh trước khi chạy.");
         if (!items.every(i=>["BACKUP","PORTRAIT","open_src","require_doc","doc_info"].includes(i)))
-          throw Error("Cần dùng PhotoMaster_Photoshop.pyw cùng gói");
+          throw Error("Cần bản Photo Master tương thích");
         const plan = expandPlan(items);
         const ctx = {
           doc: app.documents.length > 0 ? app.activeDocument : null,
@@ -377,7 +378,7 @@ async function handleRunPipeline(msg) {
 
     currentJob = "";
     addLog(`Hoàn tất job ${jobId}`);
-    setUi("ok", "Đã kết nối Python", "Hoàn tất: " + jobId);
+    setUi("ok", "Đã kết nối Photo Master", "Hoàn tất: " + jobId);
     sendJson({ type: "done", reqId, ok: true, result: finalResult });
   } catch (err) {
     const isAborted = String(err.message).includes("__USER_ABORTED__");
@@ -386,7 +387,7 @@ async function handleRunPipeline(msg) {
     addLog(`${isAborted ? "Đã hủy" : "Lỗi job " + jobId}: ${err.message || err}`, isAborted ? "warn" : "error");
     setUi(
       isAborted ? "busy" : "",
-      "Đã kết nối Python",
+      "Đã kết nối Photo Master",
       isAborted ? "Đã dừng theo yêu cầu" : "Lỗi: " + err.message
     );
     sendJson({
@@ -412,7 +413,7 @@ function connectWs() {
     return;
   }
 
-  setUi("busy", "Đang kết nối Python...", `Cổng 127.0.0.1:8765 (lần ${reconnectAttempts + 1})`);
+  setUi("busy", "Đang kết nối Photo Master...", `Cổng 127.0.0.1:8765 (lần ${reconnectAttempts + 1})`);
   let socketObj = null;
   try {
     socketObj = new WebSocket(WS_URL);
@@ -428,8 +429,8 @@ function connectWs() {
     autoPending = false;
     fastUntil = 0;
     watchTabs(socketObj);
-    addLog("Đã kết nối Python sau " + (Date.now()-loadedAt) + " ms kể từ khi nạp plugin");
-    setUi("ok", "Đã kết nối Python", "Nhấn F2 trong Ps hoặc bấm nút để chạy");
+    addLog("Đã kết nối Photo Master sau " + (Date.now()-loadedAt) + " ms kể từ khi nạp plugin");
+    setUi("ok", "Đã kết nối Photo Master", "Nhấn F2 trong Ps hoặc bấm nút để chạy");
   };
 
   socketObj.onmessage = (event) => {
@@ -445,15 +446,15 @@ function connectWs() {
       // the executable that this panel launches on the next Photoshop startup.
       const saved = getSavedPyPath();
       if (!saved || saved.toLowerCase() !== String(msg.pyPath).toLowerCase()) {
-        addLog("Thư mục ứng dụng đã thay đổi hoặc chưa thiết lập. Dùng Chọn file Python để lưu vị trí mới.", "warn");
-        if (stepEl) stepEl.textContent = "Chọn file Python để lưu vị trí tự mở cho lần sau.";
+        addLog("Thư mục ứng dụng đã thay đổi hoặc chưa thiết lập. Dùng Chọn Photo Master để lưu vị trí mới.", "warn");
+        if (stepEl) stepEl.textContent = "Chọn Photo Master để lưu vị trí tự mở cho lần sau.";
       }
       updatePyPathLabel(msg.pyPath);
-      addLog(`Đã đồng bộ đường dẫn Python: ${msg.pyPath}`);
+      addLog(`Đã đồng bộ đường dẫn ứng dụng: ${msg.pyPath}`);
     } else if (msg.type === "abort") {
       abortRequested = true;
       addLog("Python yêu cầu hủy pipeline UXP", "warn");
-      setUi("busy", "Đã kết nối Python", "Đang hủy thao tác...");
+      setUi("busy", "Đã kết nối Photo Master", "Đang hủy thao tác...");
     } else if (msg.type === "run_pipeline") {
       if (msg.jobId === "docinfo" && msg.config && msg.config.returnInfo) {
         try {
@@ -473,11 +474,11 @@ function connectWs() {
     if (ws !== socketObj) return;
     ws = null;
     if (autoPending) {
-      tryStartup().finally(() => { if (!ws) scheduleReconnect("Đang chờ Python"); });
+      tryStartup().finally(() => { if (!ws) scheduleReconnect("Đang chờ ứng dụng"); });
       return;
     }
     addLog("WebSocket đã đóng; sẽ thử kết nối lại", "warn");
-    scheduleReconnect("Chưa thấy Python lắng nghe trên cổng 8765");
+    scheduleReconnect("Chưa thấy ứng dụng lắng nghe trên cổng 8765");
   };
 
   socketObj.onerror = () => {
@@ -491,7 +492,7 @@ function scheduleReconnect(reason) {
   if (reconnectTimer) return;
   reconnectAttempts += 1;
   const delayMs = Date.now() < fastUntil ? 400 : Math.min(4000, 1000 + (reconnectAttempts - 1) * 750);
-  setUi("", "Đang chờ Python (8765)...", `${reason} — thử lại sau ${(delayMs / 1000).toFixed(1)}s`);
+  setUi("", "Đang chờ ứng dụng (8765)...", `${reason} — thử lại sau ${(delayMs / 1000).toFixed(1)}s`);
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
     connectWs();

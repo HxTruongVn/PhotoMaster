@@ -75,7 +75,7 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
             self.set_status(self._busy_hint, "orange")
             return
         if not PhotoshopBridge.is_connected():
-            self.set_status("Mở PhotoMaster Bridge 3.2.0 trong Photoshop trước khi xuất.", "orange")
+            self.set_status("Mở PhotoMaster Bridge 3.5.0 trong Photoshop trước khi xuất.", "orange")
             return
         if self.chk_batch.isChecked() or self.session.document_id:
             if not self.ensure_destination():

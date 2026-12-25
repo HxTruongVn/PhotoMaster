@@ -3,12 +3,14 @@
 import time
 import traceback
 
-from photomaster.runtime import APP_DIR, _stop_requested
+from photomaster.runtime import _stop_requested
+from photomaster.paths import LOG_DIR
 
 
 def _log_error(tag, error):
     try:
-        with open(APP_DIR / "photomaster_errors.log", "a", encoding="utf-8") as fh:
+        LOG_DIR.mkdir(exist_ok=True, parents=True)
+        with open(LOG_DIR / "photomaster_errors.log", "a", encoding="utf-8") as fh:
             fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {tag}: {error}\n")
     except Exception:
         pass
@@ -30,13 +32,14 @@ def _show_worker_error(app, title, error):
         pass
 
 
-STARTUP_LOG = APP_DIR / "photomaster_startup.log"
+STARTUP_LOG = LOG_DIR / "photomaster_startup.log"
 
 
 def _write_startup_error(error):
     from PySide6.QtWidgets import QMessageBox
 
     try:
+        LOG_DIR.mkdir(exist_ok=True, parents=True)
         STARTUP_LOG.write_text(traceback.format_exc(), encoding="utf-8")
     except Exception:
         pass

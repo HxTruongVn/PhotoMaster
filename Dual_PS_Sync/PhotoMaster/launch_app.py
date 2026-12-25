@@ -40,6 +40,6 @@ def start(local):
             creationflags=subprocess.CREATE_NEW_CONSOLE,
         )
         return 0
-    from photomaster.bootstrap import main
+    from main import main
 
-    return main(local=local)
+    return main(["--standalone" if local else "--photoshop"])

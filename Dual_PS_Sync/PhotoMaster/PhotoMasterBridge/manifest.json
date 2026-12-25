@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "com.photomaster.uxp.bridge",
   "name": "PhotoMaster Bridge",
-  "version": "3.2.0",
+  "version": "3.5.0",
   "main": "index.html",
   "host": {
     "app": "PS",
@@ -54,7 +54,7 @@
       "type": "command",
       "id": "launchPythonCommand",
       "label": {
-        "default": "Mở Photo Master (.pyw)"
+        "default": "Mở Photo Master"
       }
     }
   ]

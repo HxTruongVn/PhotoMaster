@@ -1,4 +1,6 @@
-# Photo Master 3.4.0
+# Photo Master 3.5.0
+
+Bản mã nguồn. Đọc **BUILD.md** để chạy main.py, kiểm tra tài nguyên hoặc tạo bản phát hành sau này. Lệnh build.cmd mặc định chỉ kiểm tra, không tạo EXE.
 
 | Mục đích | Tệp mở |
 |---|---|
@@ -15,13 +17,13 @@ Chọn thư mục cha để chép 5 tệp vào PhotoMasterBridge, hoặc chọn 
 
 ## Thiết lập cá nhân
 
-Mở bánh răng hoặc Ctrl+, để chọn chế độ khởi động. Thư mục JSON mở nơi lưu cấu hình của tài khoản Windows. Độc lập dùng standalone.json, Photoshop dùng photoshop.json. Khi đóng ứng dụng, last ghi nhận trạng thái mới nhất. Nút Lưu làm mặc định ghi vào pinned và chuyển remember về false. startup cho phép chọn remember, standard, mini hoặc maximized. Đóng ứng dụng trước khi sửa JSON thủ công. Không cần nâng cấp Bridge 3.2.
+Mở bánh răng hoặc Ctrl+, để chọn chế độ khởi động. Thư mục JSON mở nơi lưu cấu hình của tài khoản Windows. Độc lập dùng standalone.json, Photoshop dùng photoshop.json. Khi đóng ứng dụng, last ghi nhận trạng thái mới nhất. Nút Lưu làm mặc định ghi vào pinned và chuyển remember về false. startup cho phép chọn remember, standard, mini hoặc maximized. Đóng ứng dụng trước khi sửa JSON thủ công. Để chọn EXE hãy cập nhật Bridge lên 3.5.
 
 ## Môi trường
 
 Mở Setup.cmd để xem hướng dẫn. Các tệp Start_*.cmd tự bật hướng dẫn khi cần. Bộ khởi động tìm Python x64 3.10–3.12, hỏi trước khi cài Python 3.12.10 kèm Tcl/Tk nếu thiếu, tạo .venv và cài phần còn thiếu trong requirements.txt. Cần mạng khi tải. Chi tiết trong HUONG_DAN.txt.
 
-Bridge 3.2 gọi PhotoMaster_Photoshop.pyw. Tệp này chuyển đến cùng bộ khởi động. Không mang .venv sang máy mới. Để tạo lại môi trường lỗi, đóng ứng dụng, đổi tên .venv và chạy .cmd.
+Bridge 3.5 có thể gọi PhotoMaster.exe hoặc PhotoMaster_Photoshop.pyw. Tệp này chuyển đến cùng bộ khởi động. Không mang .venv sang máy mới. Để tạo lại môi trường lỗi, đóng ứng dụng, đổi tên .venv và chạy .cmd.
 
 Các mô-đun core/image_source.py, core/image_normalizer.py, core/image_cache.py quản lý nguồn và bộ đệm riêng mỗi phiên. Không dùng PNG xem trước 640 px để xuất ảnh. PSD và PSB cần Photoshop.
 

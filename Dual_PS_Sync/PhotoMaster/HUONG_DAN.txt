@@ -1,4 +1,4 @@
-PHOTO MASTER 3.4.0 • Windows 10/11 x64
+PHOTO MASTER 3.5.0 • Windows 10/11 x64
 
 CÀI VÀ CHẠY
 1. Giải nén cả thư mục vào nơi có quyền ghi. Không chép .venv từ máy khác.
@@ -24,8 +24,8 @@ CÀI VÀ CHẠY
    Bật Developer Mode khi được hỏi. Mở Photoshop và bấm Tìm manifest.json trong Setup.
    Trong UXP Developer Tool, chọn Add Plugin, dán đường dẫn bằng Ctrl+V rồi bấm Load.
    Chỉ cần nạp lại nếu vị trí plugin thay đổi hoặc plugin chưa được nạp.
-   Trên panel PhotoMaster Bridge, bấm Chọn file Python… và trỏ tới PhotoMaster_Photoshop.pyw.
-   Nút Tìm tệp .pyw trong Setup sao chép đường dẫn ứng dụng hiện tại.
+   Trên panel PhotoMaster Bridge, bấm Chọn Photo Master… và trỏ tới PhotoMaster_Photoshop.pyw.
+   Nút Tìm ứng dụng trong Setup sao chép đường dẫn ứng dụng hiện tại.
    Nếu cần, bấm Chọn PS… để trỏ đến Photoshop.exe. Dùng Start_Photoshop.cmd
    nếu Windows chưa liên kết .pyw. Trạng thái từng kết nối không xác nhận vị trí
    plugin đang nạp. Kiểm tra đường dẫn trong UXP Developer Tool khi có nhiều bản.
@@ -40,7 +40,7 @@ Unload plugin cũ và nạp lại manifest.json từ vị trí mới trong UXP D
 Có thể đặt biến PHOTOMASTER_PYTHON trỏ đến python.exe tùy chọn cho Setup.
 
 CÀI ĐẶT VÀ THƯ MỤC XUẤT
-• Bản 3.4 dùng lại Bridge 3.2. Nếu di chuyển ứng dụng, cập nhật đường dẫn .pyw.
+• Dùng Bridge 3.5 để chọn .pyw hoặc .exe. Xem BUILD.md trước khi đóng gói.
 • Lần đầu không có thư mục xuất định sẵn. Chọn Lưu vào hoặc đợi đến khi xuất.
   Nếu hủy chọn, app dừng xuất. Nếu thư mục không còn, chọn lại khi xuất.
 • Mở Cài đặt bằng bánh răng hoặc Ctrl+, kể cả khi đang ở Mini.
@@ -87,9 +87,9 @@ CẬP NHẬT BRIDGE
 2. Nạp manifest.json từ vị trí mà Setup đã lưu. Nếu cùng ID đã có trong danh sách
    phát triển, bỏ mục cũ khỏi danh sách rồi thêm bản mới. Giữ đầy đủ cả 5 tệp Bridge.
 3. Mở panel PhotoMaster Bridge trong Photoshop 25.0 trở lên. Nếu đường dẫn đã lưu
-   mở app cũ, đóng app cũ. Nhấn Chọn file Python và chọn PhotoMaster_Photoshop.pyw.
+   mở app cũ, đóng app cũ. Nhấn Chọn Photo Master và chọn PhotoMaster_Photoshop.pyw.
 4. Đợi báo kết nối. Khi PS trống, dùng Mở ảnh hoặc F2. Kiểm tra lại khung rồi F2 để xuất.
-Dùng Bridge 3.2 để theo dõi lịch sử chỉnh sửa. Không chạy đồng thời hai Bridge trên cổng 8765.
+Dùng Bridge 3.5 để theo dõi lịch sử chỉnh sửa. Không chạy đồng thời hai Bridge trên cổng 8765.
 
 XEM NHANH TRONG PHOTOSHOP
 • Mở ảnh hoặc chọn Lấy từ PS. Khi Tách nền được bật và có một khuôn mặt,
@@ -170,7 +170,7 @@ Bản này đã thử giao diện và mô phỏng Bridge, chưa chạy trực ti
 
 
 Nếu không mở được, chạy lại tệp .cmd và kiểm tra thông báo hoặc setup.log.
-Nhật ký nằm cạnh tệp chạy trong photomaster_startup.log và photomaster_errors.log.
+Nhật ký ứng dụng ở %LOCALAPPDATA%\PhotoMaster\logs. Nhật ký Setup nguồn vẫn ở cạnh Setup.cmd.
 
 GIAO DIỆN STUDIO
 • Nhấn tên Photo Master hoặc nhấp đúp nền thanh tiêu đề để đổi giữa Standard và Mini.

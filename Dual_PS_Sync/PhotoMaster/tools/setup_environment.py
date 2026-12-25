@@ -113,10 +113,17 @@ def prepare(ready_only=False):
 
 
 def run_app(mode):
+    flag = {"Standalone": "--standalone", "Photoshop": "--photoshop"}[mode]
+    if config.FROZEN:
+        args = [sys.executable, flag]
+        env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+    else:
+        args = [str(PY.with_name("pythonw.exe")), str(ROOT / "main.py"), flag]
+        env = dict(os.environ, PM_ENV_READY=str(ENV))
     subprocess.Popen(
-        [str(PY.with_name("pythonw.exe")), str(ROOT / ("PhotoMaster_" + mode + ".pyw"))],
+        args,
         cwd=ROOT,
-        env=dict(os.environ, PM_ENV_READY=str(ENV)),
+        env=env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

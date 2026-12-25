@@ -1,11 +1,11 @@
 const vm=require('vm'),assert=require('assert'),src=require('fs').readFileSync('PhotoMasterBridge/bridge_panel.js','utf8');
 (async()=>{
 const sent=[],timers=[];
-let socket,opens=0;
+let socket,opens=0; const launched=[];
 class WS{constructor(){socket=this;this.readyState=1} send(x){sent.push(JSON.parse(x))}}
 WS.OPEN=1;WS.CONNECTING=0;
 const app={documents:[],open:async entry=>{opens++;app.activeDocument={id:1,name:'Ảnh 1.psd'};app.documents.push(app.activeDocument);return app.activeDocument}};
-let ctx={require:()=>({app,core:{executeAsModal:async fn=>fn({})},storage:{localFileSystem:{getEntryWithUrl:async path=>({isFile:true})}},entrypoints:{setup(){}}}),document:{getElementById:()=>null,addEventListener(){}},localStorage:{getItem:()=>null},WebSocket:WS,setTimeout:fn=>timers.push(fn),clearTimeout(){}};
+let ctx={require:()=>({app,shell:{openPath:async path=>{launched.push(path);return ""}},core:{executeAsModal:async fn=>fn({})},storage:{localFileSystem:{getEntryWithUrl:async path=>({isFile:true})}},entrypoints:{setup(){}}}),document:{getElementById:()=>null,addEventListener(){}},localStorage:{getItem:()=>null},WebSocket:WS,setTimeout:fn=>timers.push(fn),clearTimeout(){}};
 const hostRequire=ctx.require;
 const modules={};
 ctx.require=function(id){
@@ -51,5 +51,14 @@ await ctx.launchPythonTool(true)
 assert.equal(ctx.getSavedPyPath(),selected.nativePath)
 socket.onmessage({data:JSON.stringify({type:"sync_path",pyPath:"Z:/other.pyw"})})
 assert.equal(ctx.getSavedPyPath(),selected.nativePath)
-console.log('PASS: saved UXP path, JS open, tab sync, stale ID rejected, empty PS')
+socket.readyState=3
+vm.runInNewContext("isLaunchingPy=false",ctx)
+const executable={nativePath:"X:/Studio Ảnh/PhotoMaster.exe",isFile:true}
+let filter=[]
+storage.getFileForOpening=async opts=>{filter=opts.types;return executable}
+await ctx.launchPythonTool(true)
+assert(filter.includes("exe") && filter.includes("pyw"))
+assert.equal(launched.length,1)
+assert.equal(launched[0].split(String.fromCharCode(92)).join("/"),executable.nativePath)
+console.log('PASS: EXE launch, saved UXP path, JS open, tab sync, stale ID rejected, empty PS')
 })()

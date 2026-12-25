@@ -4,13 +4,15 @@ import hashlib
 import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from photomaster.paths import APP_DIR, FROZEN, RESOURCES, USER_DIR, PS_ENTRY
+
+ROOT = APP_DIR
 ENV = ROOT / ".venv"
 PY = ENV / "Scripts" / "python.exe"
-MANIFEST = ROOT / "PhotoMasterBridge" / "manifest.json"
-APP_PS = ROOT / "PhotoMaster_Photoshop.pyw"
+MANIFEST = RESOURCES / "PhotoMasterBridge" / "manifest.json"
+APP_PS = PS_ENTRY
 LOCATION = ENV / ".pm-location"
-BRIDGE = ENV / ".pm-bridge"
+BRIDGE = (USER_DIR if FROZEN else ENV) / ".pm-bridge"
 
 
 def identity(root):
@@ -34,6 +36,7 @@ def remember(file):
 
 def bridge_ready():
     from . import bridge_install
+
     if not APP_PS.is_file() or not matches(BRIDGE):
         return False
     if bridge_install.CONFIG.exists():
@@ -42,8 +45,9 @@ def bridge_ready():
 
 
 def mark_connected():
-    if ENV.is_dir():
+    if FROZEN or ENV.is_dir():
         try:
+            BRIDGE.parent.mkdir(parents=True, exist_ok=True)
             remember(BRIDGE)
         except OSError:
             pass
@@ -55,12 +59,14 @@ def set_photoshop(path):
     if path.name.lower() != "photoshop.exe" or not path.is_file():
         raise ValueError("Hãy chọn đúng tệp Photoshop.exe.")
     choice = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
-    (ROOT / ".photoshop-path").write_text(str(choice), encoding="utf-8")
+    directory = USER_DIR if FROZEN else ROOT
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / ".photoshop-path").write_text(str(choice), encoding="utf-8")
 
 
 def chosen_photoshop():
     try:
-        raw = (ROOT / ".photoshop-path").read_text(encoding="utf-8").strip()
+        raw = ((USER_DIR if FROZEN else ROOT) / ".photoshop-path").read_text(encoding="utf-8").strip()
         candidate = (ROOT / raw).resolve()
         if candidate.name.lower() == "photoshop.exe" and candidate.is_file():
             return str(candidate)

@@ -6,8 +6,10 @@ from pathlib import Path
 import shutil
 import tempfile
 
-SOURCE = Path(__file__).resolve().parents[1] / "PhotoMasterBridge"
-CONFIG = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".config") / "PhotoMaster" / "bridge.json"
+from photomaster.paths import RESOURCES, USER_DIR
+
+SOURCE = RESOURCES / "PhotoMasterBridge"
+CONFIG = USER_DIR / "bridge.json"
 FILES = ("index.html", "bridge_panel.js", "file_access.js", "portrait_pipeline.js", "manifest.json")
 PLUGIN_ID = "com.photomaster.uxp.bridge"
 

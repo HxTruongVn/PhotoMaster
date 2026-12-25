@@ -54,10 +54,10 @@
   </style>
 </head>
 <body>
-  <header class="top"><div class="brand">PhotoMaster Bridge</div><div id="pluginVersion" class="version">3.2 · PS</div></header>
+  <header class="top"><div class="brand">PhotoMaster Bridge</div><div id="pluginVersion" class="version">3.5 · PS</div></header>
   <section class="card" aria-live="polite">
     <div class="status-row"><span id="dot" class="dot"></span><div id="statusText">Đang khởi tạo kết nối…</div></div>
-    <div id="stepText">Đang kiểm tra Python và Photoshop</div>
+    <div id="stepText">Đang kiểm tra Photo Master và Photoshop</div>
     <div class="progress" aria-label="Tiến trình"><i id="progressBar"></i></div>
   </section>
   <section class="card">
@@ -65,10 +65,10 @@
     <div class="actions">
       <button id="btnLaunchPy" class="primary">▶ Mở Photo Master / Chạy (F2)</button>
       <button id="btnReconnect">↻ Kết nối lại</button>
-      <button id="btnPickPy">📂 Chọn file Python…</button>
+      <button id="btnPickPy">📂 Chọn Photo Master…</button>
     </div>
-    <div id="pyPathText" class="path"><strong>File .pyw:</strong> chưa đồng bộ</div>
-    <p class="help">Khi đã kết nối, nút chính gửi lệnh chạy sang ứng dụng Python. F2 có thể phụ thuộc cửa sổ đang nhận bàn phím.</p>
+    <div id="pyPathText" class="path"><strong>Ứng dụng:</strong> chưa đồng bộ</div>
+    <p class="help">Khi đã kết nối, nút chính gửi lệnh chạy sang ứng dụng Photo Master. F2 có thể phụ thuộc cửa sổ đang nhận bàn phím.</p>
   </section>
   <section class="card" id="pythonToolsCard">
     <div class="tools-head">
@@ -84,7 +84,7 @@
       <span>WebSocket</span><b id="diagSocket" class="check-value">Đang kiểm tra</b>
       <span>Photoshop</span><b id="diagPs" class="check-value">Chưa kiểm tra</b>
       <span>Tài liệu đang mở</span><b id="diagDocs" class="check-value">—</b>
-      <span>File Python</span><b id="diagPython" class="check-value">Chưa kiểm tra</b>
+      <span>Ứng dụng</span><b id="diagPython" class="check-value">Chưa kiểm tra</b>
       <span>Địa chỉ</span><b class="check-value">127.0.0.1:8765</b>
     </div>
   </section>
