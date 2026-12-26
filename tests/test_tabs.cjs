@@ -178,4 +178,22 @@ assert(filter.includes("exe") && filter.includes("pyw"))
 assert.equal(launched.length,1)
 assert.equal(launched[0].split(String.fromCharCode(92)).join("/"),executable.nativePath)
 console.log('PASS: EXE launch, saved UXP path, JS open, no polling, explicit tab check, stale ID rejected, empty PS')
+
+socket.readyState=1;
+timers.length=0;
+let listener;
+ctx.require=()=>({action:{addNotificationListener:async (events,cb)=>{listener=cb}}});
+await ctx.observeDocuments();
+const start=sent.length;
+listener();listener();listener();
+assert.equal(timers.length,1);
+assert.equal(timers[0].ms,300);
+timers.pop().fn();
+assert.deepEqual(sent.slice(start),[{type:"document_changed",manualSync:false,events:true}]);
+await click("btnSync");
+assert.equal(sent.at(-1).manualSync,true);
+vm.runInNewContext("currentRequest='t';currentJob='render'",ctx);
+await click("btnStop");
+assert(vm.runInNewContext("abortRequested",ctx));
+console.log("PASS one dirty notification per burst, manual sync and stop")
 })()

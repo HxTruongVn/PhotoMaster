@@ -36,6 +36,10 @@ Start a proof, cancel it, then repeat while closing Photoshop during the request
 
 **Pass** — No indefinite “Đang dừng”, stale preview or duplicate export. Closing does not require restarting Windows. Record any remaining worker and files written before cancellation.
 
+### R3 live checks for PM001, PM002 and PM004
+
+Verify on Windows that painting in PS does not fetch frames, returning to the expanded app refreshes once, and manual mode waits for Lấy từ PS. Test a large transparent PSD and verify native output dimensions. Paint a soft edge in PM Mask, check the sample and the accepted mask, then undo. Try another tab, an edited source, a deleted layer, cancel and disconnect. Confirm that the source remains intact. Test the panel stop button during CAF and an immediate retry.
+
 ## P1 · Output and installation
 
 ### PM003 · CAF near shoulders

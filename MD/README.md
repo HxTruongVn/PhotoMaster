@@ -24,9 +24,15 @@ Photo Master căn ảnh chân dung theo mắt, chỉnh vùng, thay nền và xu�
 
 1. Trên Windows 10/11 x64, dùng GitHub Desktop lấy nhánh `main`. Chọn **Show in Explorer** để mở thư mục chứa `Setup.cmd`.
 2. Chạy `Setup.cmd` trong thư mục có quyền ghi. Hai chế độ dùng chung môi trường Python. Cần Internet khi thiếu thư viện hoặc mô hình. Xem [requirements.txt](../requirements.txt) để kiểm tra phiên bản.
-3. Nếu dùng Photoshop, đóng Photoshop trước khi cài Bridge. Trong Setup chọn **Kết nối Photoshop**, chọn nơi cài và bấm **Cài / cập nhật**. Nếu cần nạp bản phát triển, dùng UXP Developer Tool với [manifest.json](../PhotoMasterBridge/manifest.json). Chỉ nạp một bản Bridge.
+3. Nếu dùng Photoshop, đóng Photoshop trước khi cài Bridge. Trong Setup chọn **Dùng với Photoshop**, kiểm tra nơi cài trong **Cài đặt và trợ giúp** và bấm **Cài Bridge**. Nếu cần nạp bản phát triển, dùng UXP Developer Tool với [manifest.json](../PhotoMasterBridge/manifest.json). Chỉ nạp một bản Bridge.
 4. Mở Photoshop và chọn đúng `PhotoMaster_Photoshop.pyw` trong Bridge. Chọn lại nếu đã di chuyển thư mục. Nút **Mở Photo Master** chỉ mở hoặc hiện cửa sổ.
 5. Khi cập nhật bản làm việc, đóng app và dùng **Fetch origin → Pull origin**. Nếu mã Bridge thay đổi, cập nhật cả plugin đã cài. Nếu dùng bản cài riêng, xem [hướng dẫn bảo trì](../docs/USAGE.md).
+
+## Bridge 4.3.5 · R3
+
+Nút chính chuyển giữa **Mở** và **Hiện Photo Master**. Trong **Cài đặt và hỗ trợ**, đổi đường dẫn, kết nối lại hoặc chọn đồng bộ thủ công. Khi dùng chế độ thông minh, trở lại cửa sổ đầy đủ để cập nhật ảnh. Chế độ thủ công dùng **Lấy từ PS**.
+
+Để sửa vùng, chọn **Sửa mask trong PS…**, tô trên Layer Mask của bản **PM Mask**, trở về app và chọn **Nhận và đóng bản tạm**. Xem [phạm vi và lưu ý](../docs/USAGE.md#sửa-mask-trong-photoshop).
 
 ## Bảng chỉnh ảnh
 
@@ -81,7 +87,7 @@ Trước khi chạy hàng loạt, thử vài ảnh có nền, tóc và trang ph�
 
 | Hiện tượng | Kiểm tra |
 |---|---|
-| Mở lại app nhưng vẫn báo Chờ Photoshop | Bấm **Kết nối lại**. Trên panel **4.3.5 · R2**, khi chưa kết nối, nút gọi tệp đã lưu ngay và không gửi F2. Nếu có lỗi, đọc dòng thông báo bên dưới trạng thái. Dùng **Chọn Photo Master…** khi thiết lập lần đầu hoặc đổi vị trí tệp chạy. |
+| Mở lại app nhưng vẫn báo Chờ Photoshop | Bấm **Cài đặt và hỗ trợ → Kết nối lại**. Trên panel **4.3.5 · R3**, khi chưa kết nối, nút gọi tệp đã lưu ngay và không gửi F2. Nếu có lỗi, đọc dòng thông báo bên dưới trạng thái. Dùng **Chọn Photo Master…** khi thiết lập lần đầu hoặc đổi vị trí tệp chạy. |
 | Dựng thử không trả ảnh | Hoàn tất hoặc hủy Crop, Transform và hộp thoại đang mở. Kiểm tra tab nguồn, bấm **Lấy từ PS**, thử lại và ghi dòng trạng thái. |
 | Đang dừng kéo dài | Kiểm tra thư mục xuất trước khi chạy lại. Nếu cửa sổ vẫn bị khóa, ghi thời điểm và tác vụ cuối. Tránh đóng toàn bộ tiến trình Python. |
 | Setup không hoàn tất | Kiểm tra hộp thoại cấp quyền Windows và `setup.log`. Đóng Photoshop trước khi thay tệp Bridge. |

@@ -722,7 +722,7 @@ class StudioWindow(EditMixin, QWidget):
             if self.local
             else (self.session.document_id, self.session.document_state)
         )
-        entry = self.session.sources.get(key)
+        entry = self.session.sources.get(key) if self.local else self._full_source(key)
         if not entry or self.session.preview is None:
             self.set_status("Mở ảnh hoặc nhấn Lấy từ PS trước khi chỉnh vùng.", "orange")
             return

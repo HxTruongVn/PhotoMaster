@@ -70,6 +70,7 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
             widget.installEventFilter(self)
         PhotoshopBridge.start_server(
             on_connection_changed=self._on_uxp_connection,
+            on_document_changed=lambda manual, events: self.after(0, self._document_changed, manual, events),
             on_show_app=lambda: self.after(0, self._show_from_photoshop),
         )
         self._on_uxp_connection(PhotoshopBridge.is_connected())
@@ -130,7 +131,7 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
         self._worker_thread = threading.Thread(target=work, daemon=True)
         try:
             self._worker_thread.start()
-            if data.get("preview") and not data.get("edit_mask"):
+            if data.get("preview"):
                 QTimer.singleShot(self.PROOF_MS, self, lambda: self._proof_timeout(token))
         except RuntimeError as exc:
             self.reset_button()
@@ -212,9 +213,23 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
             self.set_status("Đang kết nối Photoshop (UXP)...", "blue")
             self._launch_job(ui_data)
 
-    def _ps_editor_ready(self, key, rgb, mask, color):
+    def _edit_in_ps(self):
+        if self.chk_batch.isChecked() or not self.session.document_id or self.session.preview is None:
+            self.set_status("Mở một ảnh và tắt Hàng loạt trước khi sửa mask.", "orange")
+            return
+        if not self._preview_grabbing and not self._running:
+            self.chk_cut.setChecked(True)
+            self._ps_preview(edit="photoshop")
+
+    def _ps_editor_ready(self, key, rgb, mask, color, mode=True):
         self.reset_button()
-        if self.session.document_id == key[0]:
+        if self.edit_key() != key:
+            return
+        if mode == "photoshop":
+            from .mask_exchange import exchange_mask
+
+            exchange_mask(self, key, mask)
+        else:
             self._open_editor(key, rgb, mask, color)
 
     def _ps_preview(self, edit=False):
@@ -293,7 +308,7 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
                 )
                 return result.engine
         if result.editor is not None:
-            self.after(0, self._ps_editor_ready, *result.editor)
+            self.after(0, self._ps_editor_ready, *result.editor, data.get("edit_mask"))
         elif result.preview is not None:
             rgb = result.preview
             image = QImage(
@@ -365,6 +380,8 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
                     self.after(0, self.reset_button)
                     self.after(0, self.load_active_ps_preview)
                     return
+            if data.get("edit_mask") == "photoshop" and not info.get("maskExchange"):
+                raise ValueError("Cập nhật PhotoMaster Bridge R3 để sửa mask trong Photoshop.")
             data["source_name"] = info["name"]
             data["history"] = info.get("history")
             if data.get("preview"):

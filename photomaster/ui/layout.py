@@ -525,7 +525,12 @@ def build(w, local, specs, themes, group):
     w.bg_mode = w.frame_bg_row
     row(right, w.chk_cut, None, w.bg_mode)
     w.edit_mask_btn = button("Sửa mask nền", call=w._edit_mask)
-    right.addWidget(w.edit_mask_btn)
+    if local:
+        right.addWidget(w.edit_mask_btn)
+    else:
+        w.exchange_btn = button("Sửa mask trong PS…", call=w._edit_in_ps,
+                                tip="Chỉnh trên bản sao trong Photoshop và nhận lại mask")
+        row(right, w.edit_mask_btn, w.exchange_btn)
     w.chk_cut.toggled.connect(w.edit_mask_btn.setEnabled)
     if local:
         row(

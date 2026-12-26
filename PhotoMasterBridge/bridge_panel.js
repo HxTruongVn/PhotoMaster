@@ -39,6 +39,7 @@ const btnLaunchPy = document.getElementById("btnLaunchPy");
 const btnReconnect = document.getElementById("btnReconnect");
 const btnPickPy = document.getElementById("btnPickPy");
 const progressBar = document.getElementById("progressBar");
+const progressTrack = document.getElementById("taskProgress");
 const diagSocketEl = document.getElementById("diagSocket");
 const diagPsEl = document.getElementById("diagPs");
 const diagDocsEl = document.getElementById("diagDocs");
@@ -79,11 +80,82 @@ function updatePyPathLabel(pyPath) {
   pyPathEl.title = clean;
 }
 
+const settings = document.getElementById("settings");
+const docLabel = document.getElementById("docName");
+const stopButton = document.getElementById("btnStop");
+const syncButton = document.getElementById("btnSync");
+const settingsButton = document.getElementById("btnSettings");
+let manualSync = false;
+try { manualSync = localStorage.getItem("pm_manual_sync") === "1"; } catch (_) {}
+let eventReady = false, dirtyTimer = null;
+function showDocument() {
+  if (!docLabel) return;
+  try { docLabel.textContent = app.documents.length ? app.activeDocument.name : "Chưa mở tài liệu"; }
+  catch (_) { docLabel.textContent = "Photoshop đang bận"; }
+}
+function syncLabel() {
+  if (syncButton) syncButton.textContent = manualSync ? "Đồng bộ · Thủ công" : "Đồng bộ · Thông minh";
+}
+function docInfo() {
+  return {...activeInfo(), previewRGB:true, maskExchange:true, events:eventReady, manualSync};
+}
+function notifyChange() {
+  dirtyTimer = null;
+  showDocument();
+  try { sendJson({type:"document_changed",manualSync,events:eventReady}); } catch (_) {}
+}
+function changed() {
+  if (currentJob) return;
+  if (dirtyTimer !== null) clearTimeout(dirtyTimer);
+  dirtyTimer = setTimeout(notifyChange,300);
+}
+async function observeDocuments() {
+  const action = require("photoshop").action;
+  if (!action?.addNotificationListener) return;
+  try {
+    await action.addNotificationListener(["open","close","select","make","delete","set","transform"],changed);
+    eventReady = true;
+    if (isWsOpen()) notifyChange();
+  } catch (e) { addLog("Dùng kiểm tra định kỳ · "+e.message,"warn"); }
+}
+if (settingsButton) settingsButton.addEventListener("click",()=>{
+  settings.className = settings.className ? "" : "hidden";
+});
+if (syncButton) syncButton.addEventListener("click",()=>{
+  manualSync = !manualSync;
+  try { localStorage.setItem("pm_manual_sync",manualSync?"1":"0"); } catch (_) {}
+  syncLabel();
+  notifyChange();
+});
+if (stopButton) stopButton.addEventListener("click",()=>{
+  if (!currentRequest || abortRequested) return;
+  abortRequested = true;
+  stopButton.disabled = true;
+  setUi("busy","Đang dừng…","Chờ Photoshop kết thúc bước hiện tại");
+});
+function controls() {
+  if (btnLaunchPy) {
+    btnLaunchPy.textContent = (isWsOpen() ? "Hiện" : "Mở")+" Photo Master (Shift+F2)";
+    btnLaunchPy.disabled = !!currentJob || isLaunchingPy;
+  }
+  if (stopButton) {
+    stopButton.className = currentJob ? "" : "hidden";
+    stopButton.disabled = abortRequested;
+  }
+  if (btnPickPy) btnPickPy.disabled = !!currentJob || isLaunchingPy;
+  if (btnReconnect) btnReconnect.disabled = !!currentJob || isLaunchingPy;
+  if (!currentJob && progressTrack) progressTrack.style.display = "none";
+}
+syncLabel();
+showDocument();
+observeDocuments();
+
 function setUi(state, statusMsg, stepMsg) {
+  controls();
   if (dotEl) dotEl.className = "dot" + (state ? " " + state : "");
   if (statusEl && statusMsg !== undefined) statusEl.textContent = statusMsg;
   if (stepEl && stepMsg !== undefined) stepEl.textContent = stepMsg;
-  if (progressBar) progressBar.style.width = state === "busy" ? "65%" : (state === "ok" ? "100%" : "0%");
+  if (progressTrack && currentJob) progressTrack.style.display = "block";
   if (diagSocketEl) setCheck(diagSocketEl, isWsOpen() ? "Đã kết nối" : "Chưa kết nối", isWsOpen() ? "good" : "bad");
 }
 
@@ -180,7 +252,7 @@ async function launchPythonTool(forcePick=false, automatic=false) {
     setUi("", "Lỗi mở Photo Master", launchError + " · Kiểm tra tệp trong Chọn Photo Master…");
     addLog("Không mở được chương trình chính: " + launchError, "error");
   }
-  finally { isLaunchingPy=false; }
+  finally { isLaunchingPy=false; controls(); }
 }
 if (btnLaunchPy) btnLaunchPy.addEventListener("click",()=>launchPythonTool(false));
 if (btnPickPy) btnPickPy.addEventListener("click",()=>launchPythonTool(true));
@@ -274,36 +346,47 @@ async function handleRunPipeline(msg) {
   currentJob = jobId;
   currentRequest = reqId;
   addLog(`Bắt đầu job ${jobId}; các bước: ${(items || []).join(", ")}`);
-  setUi("busy", "Đang chạy: " + jobId, "Khởi tạo...");
+  if (progressBar) progressBar.style.width="0%";
+  setUi("busy", "Đang xử lý", "Chuẩn bị…");
 
   try {
     let finalResult = "";
     await core.executeAsModal(
       async (executionContext) => {
         const checkAbort = () => {
-          if (abortRequested || executionContext.isCancelled) {
+          if (owner !== ws || abortRequested || executionContext.isCancelled) {
             throw new Error("__USER_ABORTED__");
           }
         };
 
         if (config && config.expectedId && activeInfo().id !== config.expectedId)
           throw new Error("Tab Photoshop đã thay đổi. Hãy lấy lại ảnh trước khi chạy.");
-        if (!items.every(i=>["BACKUP","PORTRAIT","open_src","require_doc","doc_info","read_selection"].includes(i)))
+        if (!items.every(i=>["BACKUP","PORTRAIT","open_src","require_doc","doc_info","read_selection","mask_start","mask_read","mask_finish"].includes(i)))
           throw Error("Cần bản Photo Master tương thích");
         const plan = expandPlan(items);
         const ctx = {
           doc: app.documents.length > 0 ? app.activeDocument : null,
           result: "",
+          progress: (value, step) => {
+            checkAbort();
+            setUi("busy","Đang xử lý",step);
+            if (progressBar) progressBar.style.width = Math.round(value*100)+"%";
+            executionContext.reportProgress?.({value,commandName:step});
+            sendJson({type:"progress",reqId,step});
+          },
         };
 
+        const names = {portrait:"Chuẩn bị ảnh",open_src:"Mở tài liệu",require_doc:"Kiểm tra ảnh",
+          doc_info:"Đọc thông tin",read_selection:"Đọc vùng chọn",mask_start:"Tạo bản sửa mask",
+          mask_read:"Nhận mask",mask_finish:"Trở về ảnh gốc"};
+        let index=0;
         for (const blk of plan) {
           try {
             for (const stepName of blk.steps) {
               checkAbort();
               const fn = UXP_LIB[stepName];
               if (!fn) throw new Error(`Không thấy bước UXP '${stepName}'`);
-              setUi("busy", "Đang chạy: " + jobId, "Bước: " + stepName);
-              sendJson({ type: "progress", reqId, step: stepName });
+              ctx.progress(index++/plan.length, names[stepName] || stepName);
               await fn(ctx, config || {}, checkAbort, executionContext);
               if (app.documents.length > 0 && !ctx.doc) {
                 ctx.doc = app.activeDocument;
@@ -318,21 +401,26 @@ async function handleRunPipeline(msg) {
             }
           }
         }
-        finalResult = config && config.returnInfo ? JSON.stringify(activeInfo()) : (ctx.result || "");
+        checkAbort();
+        finalResult = config && config.returnInfo ? JSON.stringify(docInfo()) : (ctx.result || "");
       },
       { commandName: "PhotoMaster: " + jobId }
     );
 
     currentJob = "";
     currentRequest = null;
+    controls();
+    showDocument();
     if (owner !== ws) return;
     addLog(`Hoàn tất job ${jobId}`);
-    setUi("ok", "Đã kết nối Photo Master", "Hoàn tất: " + jobId);
+    setUi("ok", "Đã kết nối Photo Master", "Hoàn tất");
     sendJson({ type: "done", reqId, ok: true, result: finalResult });
   } catch (err) {
-    const isAborted = String(err.message).includes("__USER_ABORTED__");
+    const isAborted = abortRequested || String(err.message).includes("__USER_ABORTED__");
     currentJob = "";
     currentRequest = null;
+    controls();
+    showDocument();
     if (owner !== ws) return;
     lastError = isAborted ? "" : (err.message || String(err));
     addLog(`${isAborted ? "Đã hủy" : "Lỗi job " + jobId}: ${err.message || err}`, isAborted ? "warn" : "error");
@@ -466,6 +554,7 @@ function connectWs() {
     launchError = "";
     try { sendJson({type:"bridge_ready"}); }
     catch (_) { lost(socketObj,"Lỗi xác nhận kết nối"); return; }
+    if (eventReady || manualSync) notifyChange();
     if (pendingAction === "connect") {
       ping(socketObj);
       return;
@@ -512,7 +601,7 @@ function connectWs() {
     } else if (msg.type === "run_pipeline") {
       if (msg.jobId === "docinfo" && msg.config && msg.config.returnInfo) {
         try {
-          sendJson({type:"done",reqId:msg.reqId,ok:true,result:JSON.stringify(activeInfo())});
+          sendJson({type:"done",reqId:msg.reqId,ok:true,result:JSON.stringify(docInfo())});
         } catch (err) {
           sendJson({type:"done",reqId:msg.reqId,ok:false,error:String(err)});
         }
@@ -548,5 +637,5 @@ function scheduleReconnect(reason) {
 if (btnReconnect) btnReconnect.addEventListener("click", reconnectApp);
 
 updatePyPathLabel(getSavedPyPath());
-addLog(`Panel R2 khởi tạo; endpoint ${WS_URL}`);
+addLog(`Panel R3 khởi tạo; endpoint ${WS_URL}`);
 connectWs();

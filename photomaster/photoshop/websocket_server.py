@@ -39,10 +39,10 @@ class _UxpWsServer:
         self._stop = threading.Event()
         self._pending = {}
         self._pending_lock = threading.Lock()
-        self._last_step = "chưa có bước nào"
         self._started = False
         self.on_connection_changed = None
         self.on_show_app = None
+        self.on_document_changed = None
 
     def is_connected(self):
         return self._connected.is_set()
@@ -314,8 +314,14 @@ class _UxpWsServer:
 
                         mark_connected()
                         confirmed = True
+                elif mtype == "document_changed":
+                    if self.on_document_changed:
+                        self.on_document_changed(msg.get("manualSync") is True, msg.get("events") is True)
                 elif mtype == "progress":
-                    self._last_step = msg.get("step", "")
+                    with self._pending_lock:
+                        slot = self._pending.get(req_id)
+                        if slot and slot["socket"] is sock:
+                            slot["step"] = msg.get("step", "")
                 elif mtype == "done" and req_id:
                     with self._pending_lock:
                         slot = self._pending.get(req_id)
@@ -347,7 +353,7 @@ class _UxpWsServer:
         if sock is None:
             raise ConnectionError("Mất kết nối Photoshop.")
         slot = {"event": ev, "response": None, "socket": sock}
-        self._last_step = "đang gửi lệnh"
+        slot["step"] = "đang gửi lệnh"
         with self._pending_lock:
             self._pending[req_id] = slot
         try:
@@ -375,7 +381,7 @@ class _UxpWsServer:
                 if time.monotonic() > deadline:
                     self.send_abort(req_id)
                     raise TimeoutError(
-                        f"Photoshop phản hồi quá lâu sau {timeout:.0f}s tại bước: {self._last_step}"
+                        f"Photoshop phản hồi quá lâu sau {timeout:.0f}s tại bước: {slot['step']}"
                     )
                 ev.wait(0.15)
             if _stop_requested():

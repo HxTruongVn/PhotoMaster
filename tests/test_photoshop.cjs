@@ -25,7 +25,7 @@ function makeLayer(){
  work.layers.unshift(layer);work.activeLayers=[layer];return layer;
 }
 source={id:9,name:'base',activeHistoryState:{id:6},duplicate:async ()=>{
- work={createLayer:async(opts)=>Object.assign(makeLayer(),opts),id:11,width:10,height:10,mode:1,bitsPerChannel:8,layers:[],colorProfileName:'sRGB IEC61966-2.1',
+ work={activeHistoryState:{id:1},createLayer:async(opts)=>Object.assign(makeLayer(),opts),id:11,width:10,height:10,mode:1,bitsPerChannel:8,layers:[],colorProfileName:'sRGB IEC61966-2.1',
  selection:{deselect:async()=>{},selectEllipse:async()=>{},inverse:async()=>{},expand:async()=>{}},
  flatten:async()=>{},resizeCanvas:async(w,h)=>{work.width=w;work.height=h},resizeImage:async(w,h,d)=>{work.resolution=d},
  saveAs:Object.fromEntries(['jpg','png','psd'].map(ext=>[ext,async f=>files.push(f.name)])),
@@ -146,4 +146,46 @@ async function run(extra,ok=true){
  console.log("PASS read original selection without changing source, stale and empty selection rejected");
  console.log('PASS masked patch and invalid bounds');
  console.log('PASS copy lifecycle, selection before transform, proof, PSD/JPEG, changed history, transform failure, changed tab');
+
+ const request=async (type,config)=>{
+   await ctx.handleRunPipeline({jobId:type,reqId:type,items:[type],config});
+   return replies.at(-1);
+ };
+ const cfg={expectedId:9,state:6,w:10,h:10,path:"C:/mask.raw",ticket:"test"};
+ ps.imaging.getPixels=async()=>({imageData:{width:10,height:10,components:3,
+   getData:async()=>new Uint8Array(300),dispose(){}}});
+ const oldWork=work;
+ const tiny=await request("BACKUP",{...cfg,quick:true,backupPath:"C:/thumb.png"});
+ assert.deepEqual(JSON.parse(tiny.result),{rgb:true,w:10,h:10,state:6});
+ assert.strictEqual(oldWork,work);
+ ps.imaging.putLayerMask=async req=>assert.equal(req.documentID,11);
+ ps.imaging.getLayerMask=async req=>({imageData:{width:10,height:10,components:1,
+   getData:async()=>new Uint8Array(100).fill(111),dispose(){}}});
+ const start=await request("mask_start",cfg);
+ assert(start.ok,JSON.stringify(start));
+ const pair={...JSON.parse(start.result),ticket:cfg.ticket,path:cfg.path};
+ assert.equal(pair.copy,11);
+ assert(!(await request("mask_read",{...pair,layer:2})).ok);
+ source.activeHistoryState.id++;
+ assert(!(await request("mask_read",pair)).ok);
+ source.activeHistoryState.id--;
+ app.activeDocument=source;
+ assert(!(await request("mask_read",pair)).ok);
+ app.activeDocument=work;
+ work.activeHistoryState.id=2;
+ assert((await request("mask_read",pair)).ok);
+ assert.equal(saved[0],111);
+ work.activeHistoryState.id=3;
+ assert(!(await request("mask_finish",{...pair,revision:2,apply:true})).ok);
+ assert.strictEqual(app.activeDocument,work);
+ assert((await request("mask_read",pair)).ok);
+ assert((await request("mask_finish",{...pair,revision:3,apply:true})).ok);
+ assert.strictEqual(app.activeDocument,source);
+ assert(!(await request("mask_read",pair)).ok);
+ assert((await request("mask_start",cfg)).ok);
+ work.activeHistoryState.id++;
+ const cancel=await request("mask_finish",{...pair,apply:false});
+ assert(JSON.parse(cancel.result).kept);
+ assert.equal(app.documents.length,2);
+ console.log("PASS RGB preview without copy, mask round trip, stale edits, cancel keeps modified copy");
 })()

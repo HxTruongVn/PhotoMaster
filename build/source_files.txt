@@ -69,6 +69,7 @@ photomaster/photoshop/__init__.py
 photomaster/photoshop/bridge.py
 photomaster/photoshop/document_sync.py
 photomaster/photoshop/hotkeys.py
+photomaster/photoshop/mask_exchange.py
 photomaster/photoshop/portrait.py
 photomaster/photoshop/quick_preview.py
 photomaster/photoshop/renderer.py

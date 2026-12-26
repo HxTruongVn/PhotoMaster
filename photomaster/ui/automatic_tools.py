@@ -378,7 +378,9 @@ def configure(w, direct=None):
     session = w.session
     batch = w.chk_batch.isChecked()
     key = session.local_identity if w.local else (session.document_id, session.document_state)
-    entry = session.sources.get(key)
+    entry = session.sources.get(key) if w.local or batch else w._full_source(key)
+    if not w.local and not batch and key[0] and not entry:
+        return
     sample = regions = guard = None
     lm = session.landmarks
     try:

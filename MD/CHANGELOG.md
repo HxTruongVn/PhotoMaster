@@ -4,6 +4,8 @@
 
 ## Chưa phát hành
 
+- Bridge 4.3.5 · R3 gom thao tác mở và hiện app, đưa tùy chọn vào Cài đặt và hỗ trợ, thêm tiến trình và nút dừng. Cập nhật theo sự kiện khi trở về app, hỗ trợ chế độ thủ công, xem nhanh RGB và sửa mask hai chiều trên bản sao.
+
 - `fix(bridge)` Panel 4.3.5 · R2 gọi ứng dụng ngay khi bấm Kết nối lại lúc chưa kết nối. Giữ lỗi mở tệp trên panel và báo khi ứng dụng chưa phản hồi sau 10 giây.
 
 - `fix(keys)` Shift+F2 gọi Photo Master trong Photoshop trên Windows. F2 giữ lệnh xuất. Nút Mở Photo Master trên Bridge chỉ gọi cửa sổ. Giữ Shift khi đóng để tắt cả tiến trình chờ phím.

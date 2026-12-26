@@ -76,3 +76,7 @@ Nút mở trên panel từng gửi lệnh xuất khi app đã kết nối. Ngư�
 ## 2026-12-26 · Gọi trực tiếp từ nút Kết nối lại
 
 Sau [lần sửa đầu](https://github.com/HxTruongVn/PhotoMaster/commit/f78fd74a9d438883a2bb21d674b374faf935d1f1), người dùng vẫn gặp tình trạng bấm Kết nối lại mà app không mở. Trước đây yêu cầu mở khi chưa kết nối phải chờ sự kiện lỗi hoặc hết hạn WebSocket. Panel R2 gọi tệp đã chọn ngay trong lần bấm và giữ thông báo lỗi khi thử nối nền. Chưa xác nhận nguyên nhân trên máy người dùng.
+
+## 2026-12-27 · Bridge R3 trên nhánh phát triển 4.3.5
+
+Việc đọc tài liệu liên tục dễ cản trở thao tác trong Photoshop. Bridge báo thay đổi, ứng dụng quyết định thời điểm lấy ảnh và chỉ lưu nguồn đủ kích thước vào bộ nhớ đệm. Để tận dụng cọ Photoshop, R3 mở bản tạm có Layer Mask và chỉ nhận lại mask sau xác nhận. Cần kiểm tra trên Windows với Photoshop thực trước khi đánh dấu hoàn tất các mục P0.

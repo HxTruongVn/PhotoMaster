@@ -290,6 +290,7 @@ module.exports=function createPipeline(addLog) {
     await selectLayerRgb(ctx.subjectLayer.id);
     if (c.correction) await pixels(c.correction,doc,3,imageData=>imaging.putPixels({
       documentID:doc.id,layerID:ctx.subjectLayer.id,imageData,replace:true}));
+    ctx.progress?.(0.35,"Chỉnh chân dung");
     if (c.regions?.length) await addRegions(doc,ctx.subjectLayer,c.regions,check);
     await play([{_obj:"newPlacedLayer"}]);
     const subject = ctx.subjectLayer = doc.activeLayers[0];
@@ -300,6 +301,7 @@ module.exports=function createPipeline(addLog) {
       await selectLayerRgb(subject.id);
     }
     check();
+    ctx.progress?.(0.55,"Căn khung");
     await UXP_LIB.calc_eye_transform(ctx,c);
     await UXP_LIB.apply_eye_transform(ctx);
     await doc.resizeCanvas(c.spec.w,c.spec.h,constants.AnchorPosition.TOPLEFT);
@@ -324,6 +326,7 @@ module.exports=function createPipeline(addLog) {
     }
     if (c.cafBlend) {
       await selectLayerRgb(doc.layers[0].id);
+      ctx.progress?.(0.75,"Bù mép CAF");
       await cafLayer(doc,c,check);
     }
   }
@@ -339,6 +342,7 @@ module.exports=function createPipeline(addLog) {
     let keep=false, reopen=null;
     try {
       await execution.hostControl.registerAutoCloseDocument(doc.id);
+      ctx.progress?.(0.15,"Chuẩn bị bản sao");
       if (app.activeDocument.id!==doc.id) throw Error("Không kích hoạt được bản sao");
       ctx.doc=doc;
       if (doc.selection.bounds) await doc.selection.deselect();
@@ -360,6 +364,7 @@ module.exports=function createPipeline(addLog) {
         if (!c.selectionOnly || !c.maskPath) await doc.saveAs.png(await createWritableFile(c.backupPath),{compression:1},true);
         let selection=null;
         if (c.maskPath) {
+          ctx.progress?.(0.55,"Tách chủ thể");
           try { selection=await nativeSelection(doc,c.maskPath); }
           catch(e) { check(); addLog("Select Subject: "+e.message,"warn"); }
         }
@@ -368,6 +373,7 @@ module.exports=function createPipeline(addLog) {
         if (doc.width!==c.sourceW || doc.height!==c.sourceH) throw Error("Ảnh gốc đã thay đổi kích thước");
         await renderPortrait(ctx,c,check);
         check();
+        ctx.progress?.(0.9,c.previewPath?"Dựng thử":"Lưu ảnh");
         if (c.previewPath) {
           await doc.flatten();
           await doc.saveAs.png(await createWritableFile(c.previewPath),{compression:1},true);
@@ -400,6 +406,8 @@ module.exports=function createPipeline(addLog) {
       const scale=Math.min(1,1280/Math.max(doc.width,doc.height));
       const w=Math.max(1,Math.round(doc.width*scale)), h=Math.max(1,Math.round(doc.height*scale));
       try {
+        const state = doc.activeHistoryState.id;
+        if (doc.id!==c.expectedId || c.state!==state) throw Error("Ảnh vừa thay đổi");
         const pixels=await imaging.getPixels({documentID:doc.id,componentSize:8,
           colorSpace:"RGB",colorProfile:srgb,applyAlpha:true,targetSize:{width:w,height:h}});
         const data=pixels.imageData;
@@ -410,7 +418,7 @@ module.exports=function createPipeline(addLog) {
           check();
           await (await createWritableFile(c.backupPath)).write(
             bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),{format:binary});
-          ctx.result=JSON.stringify({rgb:true,w,h});
+          ctx.result=JSON.stringify({rgb:true,w,h,state});
           return;
         } finally { data.dispose(); }
       } catch (err) {
@@ -432,17 +440,103 @@ module.exports=function createPipeline(addLog) {
     }
   }
 
+  // A mask may only be read back from a scratch document created by this panel.
+  // Never close a document using an untrusted ID alone.
+  const masks = new Map();
+  async function startMask(ctx,c,check,execution) {
+    const source=ctx.doc;
+    if (!source || source.id!==c.expectedId || source.activeHistoryState.id!==c.state ||
+        source.width!==c.w || source.height!==c.h || !c.ticket || masks.has(c.ticket))
+      throw Error("Ảnh nguồn đã thay đổi. Hãy lấy lại ảnh.");
+    if (!imaging?.getLayerMask || !imaging?.putLayerMask) throw Error("Photoshop chưa hỗ trợ đọc và ghi mask.");
+    for (const [id, m] of masks) {
+      if (!Array.from(app.documents).some(d=>d.id===m.copy)) masks.delete(id);
+    }
+    const doc=await source.duplicate("PM Mask "+c.ticket.slice(0,8),true);
+    if (!doc || doc.id===source.id) throw Error("Không tạo được bản sao mask.");
+    let keep=false;
+    try {
+      await execution.hostControl.registerAutoCloseDocument(doc.id);
+      if (doc.id!==app.activeDocument.id) throw Error("Không kích hoạt được bản sao.");
+      if (doc.selection.bounds) await doc.selection.deselect();
+      if (doc.mode!==constants.DocumentMode.RGB) await doc.changeMode(constants.ChangeMode.RGB);
+      if (doc.bitsPerChannel!==constants.BitsPerChannelType.EIGHT)
+        doc.bitsPerChannel=constants.BitsPerChannelType.EIGHT;
+      const work={doc};
+      await UXP_LIB.unlock_layer(work);
+      const layer=work.subjectLayer;
+      layer.name="PM · "+String(c.name || "Chủ thể").slice(0,60);
+      await pixels(c.path,doc,1,imageData=>imaging.putLayerMask({
+        documentID:doc.id,layerID:layer.id,kind:"user",imageData,replace:true}));
+      await play([{_obj:"select",_target:[{_ref:"channel",_enum:"channel",_value:"mask"}],
+                   makeVisible:false}]);
+      check();
+      const m={copy:doc.id,layer:layer.id,source:source.id,state:c.state,w:c.w,h:c.h,
+               initial:doc.activeHistoryState.id};
+      await execution.hostControl.unregisterAutoCloseDocument(doc.id);
+      masks.set(c.ticket,m);
+      keep=true;
+      ctx.result=JSON.stringify(m);
+    } finally { if (!keep) await doc.closeWithoutSaving(); }
+  }
+  function maskPair(c) {
+    const m=masks.get(c.ticket);
+    if (!m || m.copy!==c.copy || m.layer!==c.layer || m.source!==c.source || m.state!==c.state)
+      throw Error("Phiên sửa mask không còn khớp.");
+    const docs=Array.from(app.documents);
+    return {m,source:docs.find(d=>d.id===m.source),doc:docs.find(d=>d.id===m.copy)};
+  }
+  async function readMask(ctx,c,check) {
+    const {m,source,doc}=maskPair(c);
+    if (!source || source.activeHistoryState.id!==m.state || !doc || doc.id!==app.activeDocument.id ||
+        doc.width!==m.w || doc.height!==m.h || !Array.from(doc.layers).some(l=>l.id===m.layer))
+      throw Error("Chọn đúng bản PM Mask. Không đổi ảnh nguồn, kích thước hoặc xóa lớp mask.");
+    const revision=doc.activeHistoryState.id;
+    const request={documentID:m.copy,layerID:m.layer,kind:"user",
+      sourceBounds:{left:0,top:0,right:m.w,bottom:m.h}};
+    if (c.sample) request.targetSize=m.w>=m.h ? {width:Math.min(m.w,400)} : {height:Math.min(m.h,400)};
+    const {imageData:data,sourceBounds:b}=await imaging.getLayerMask(request);
+    if (!data) throw Error("Không tìm thấy Layer Mask.");
+    try {
+      const w=data.width,h=data.height;
+      if (data.components!==1 || (!c.sample && (w!==m.w || h!==m.h || b?.left || b?.top)))
+        throw Error("Mask không phủ đúng khung ảnh.");
+      const raw=await data.getData({chunky:true});
+      if (raw.byteLength!==w*h || doc.activeHistoryState.id!==revision)
+        throw Error("Mask đã thay đổi hoặc sai định dạng.");
+      check();
+      await (await createWritableFile(c.path)).write(
+        raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),{format:binary});
+      if (!c.sample) m.read=revision;
+      ctx.result=JSON.stringify({copy:m.copy,layer:m.layer,revision,w,h});
+    } finally { data.dispose(); }
+  }
+  async function finishMask(ctx,c,check) {
+    const {m,source,doc}=maskPair(c);
+    const valid=source && source.activeHistoryState.id===m.state;
+    if (c.apply && (!valid || !doc || doc.id!==app.activeDocument.id ||
+        !Number.isInteger(m.read) || c.revision!==m.read || m.read!==doc.activeHistoryState.id))
+      throw Error("Ảnh hoặc mask vừa đổi. Chưa áp dụng.");
+    check();
+    const close=doc && (c.apply || (Number.isInteger(m.initial) && m.initial===doc.activeHistoryState.id));
+    if (close) await doc.closeWithoutSaving();
+    if (source) app.activeDocument=source;
+    masks.delete(c.ticket);
+    ctx.result=JSON.stringify({applied:!!c.apply,kept:!!doc && !close});
+  }
+
   function activeInfo() {
     const count = app.documents.length;
     if (!count) return {bridge:8,count:0,id:0,name:""};
     const doc = app.activeDocument;
     if (!doc || !doc.id) throw new Error("Photoshop chưa sẵn sàng");
-    return {bridge:8,count,id:doc.id,name:doc.name,history:doc.activeHistoryState?.id};
+    return {bridge:8,count,id:doc.id,name:doc.name,width:doc.width,height:doc.height,history:doc.activeHistoryState?.id};
   }
 
   // Read metadata only. No modal commands or JPEG writes during idle checks.
   const UXP_LIB = {
     portrait: portraitJob,
+    mask_start:startMask, mask_read:readMask, mask_finish:finishMask,
     async read_selection(ctx,c,check) {
       const doc=ctx.doc;
       if (!doc || doc.id!==c.expectedId || doc.activeHistoryState.id!==c.state)

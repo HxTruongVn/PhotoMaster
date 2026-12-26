@@ -179,4 +179,63 @@ mode = "normal"
 click()
 assert w.ps_render.text().startswith("Đang xem")
 print("PASS timeout and retry")
+
+from photomaster.photoshop.mask_exchange import Exchange, MaskDialog, apply_region
+from PIL import Image
+from PySide6.QtTest import QTest
+
+with patch.object(w, "_foreground", return_value=False), patch.object(w, "_probe_document") as probe:
+    w._document_changed(False, True)
+    probe.assert_not_called()
+with patch.object(w, "_foreground", return_value=True), patch.object(w, "_probe_document") as probe:
+    w._document_changed(True, True)
+    probe.assert_not_called()
+    w._document_changed(False, True)
+    probe.assert_called_once()
+
+def exchange_reply(self, job, items, cfg, **kw):
+    pair = dict(copy=22, layer=2, source=5, state=3, w=200, h=320)
+    if job == "thumbnail":
+        Path(cfg["backupPath"]).write_bytes(bytes(300))
+        return json.dumps(dict(state=3, rgb=True, w=10, h=10))
+    if job == "mask_start":
+        assert Path(cfg["path"]).stat().st_size == 64000
+        return json.dumps(pair)
+    if job == "mask_read":
+        Path(cfg["path"]).write_bytes(bytes([128])*64000)
+        return json.dumps(dict(pair, revision=7))
+    assert job == "mask_finish" and cfg["revision"] == 7
+    return json.dumps(dict(applied=True))
+
+
+def wait_ready(dialog):
+    for _ in range(250):
+        QTest.qWait(10)
+        if not dialog.busy:
+            return
+    raise AssertionError("Mask dialog timed out")
+
+
+w._manual_sync = True
+with patch.object(bridge, "run_pipeline", exchange_reply):
+    assert bridge().thumbnail(Path(test_profile.name)/"small.png", (5, 3)).size == (10, 10)
+    ex = Exchange((5, 3), Image.new("L", (200, 320), 255), "test")
+    dlg = MaskDialog(w, ex, lambda mask: mask)
+    dlg.show()
+    wait_ready(dlg)
+    assert ex.pair and ex.mask.size == (200, 320)
+    dlg.submit("sample")
+    wait_ready(dlg)
+    dlg.submit("apply")
+    wait_ready(dlg)
+    assert dlg.result_data.getextrema() == (128, 128)
+    assert dlg.result_data.size == ex.mask.size
+    try:
+        apply_region(types.SimpleNamespace(layers=[types.SimpleNamespace(box=(0,0,20,20))]),
+                     0, dlg.result_data)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Out-of-bounds region accepted")
+print("PASS sync gates, thumbnail and Qt mask round trip")
 w.close()

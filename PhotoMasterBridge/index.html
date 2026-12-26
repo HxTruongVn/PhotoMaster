@@ -6,7 +6,7 @@
   <style>
     * { box-sizing: border-box; }
     :root { color-scheme: dark; --bg:#202124; --panel:#292b2f; --panel2:#24262a; --line:#41444a; --text:#f1f3f4; --muted:#aeb4bd; --blue:#4b9bea; --green:#35c780; --amber:#f2b84b; --red:#ef6a65; }
-    body { margin:0; padding:12px; background:var(--bg); color:var(--text); font:12px/1.45 "Segoe UI",Arial,sans-serif; }
+    body { overflow-y:auto; margin:0; padding:12px; background:var(--bg); color:var(--text); font:12px/1.45 "Segoe UI",Arial,sans-serif; }
     button { border:1px solid var(--line); border-radius:6px; padding:7px 9px; background:#35383e; color:var(--text); font:inherit; cursor:pointer; }
     button:hover { background:#41454c; border-color:#626873; }
     button:disabled { opacity:.48; cursor:default; }
@@ -42,24 +42,30 @@
   </style>
 </head>
 <body>
-  <header class="top"><div class="brand">PhotoMaster Bridge</div><div id="pluginVersion" class="version">4.3.5 · R2</div></header>
+  <header class="top"><div class="brand">PhotoMaster Bridge</div><div id="pluginVersion" class="version">4.3.5 · R3</div></header>
   <section class="card" aria-live="polite">
     <div class="status-row"><span id="dot" class="dot"></span><div id="statusText">Đang khởi tạo kết nối…</div></div>
     <div id="stepText">Đang kiểm tra Photo Master và Photoshop</div>
-    <div class="progress" aria-label="Tiến trình"><i id="progressBar"></i></div>
+    <div id="taskProgress" class="progress" aria-label="Tiến trình"><i id="progressBar"></i></div>
   </section>
   <section class="card">
-    <div class="section-title">Thao tác</div>
+    <div class="section-title" id="docName">Chưa mở tài liệu</div>
     <div class="actions">
       <button id="btnLaunchPy" class="primary">▶ Mở Photo Master (Shift+F2)</button>
-      <button id="btnReconnect">↻ Kết nối lại</button>
-      <button id="btnPickPy">📂 Chọn Photo Master…</button>
+      <button id="btnStop" class="hidden">Dừng tác vụ</button>
     </div>
-    <div id="pyPathText" class="path"><strong>Ứng dụng:</strong> chưa đồng bộ</div>
-    <p class="help">Shift+F2 mở hoặc hiện Photo Master. F2 xuất ảnh khi ứng dụng đang chạy. Chọn Photo Master… để đổi tệp chạy.</p>
+    <p class="help">Shift+F2 mở ứng dụng · F2 xuất ảnh</p>
   </section>
   <section class="card">
-    <div class="section-title">Kiểm tra nhanh</div>
+    <button id="btnSettings">⚙ Cài đặt và hỗ trợ</button>
+    <div id="settings" class="hidden">
+    <div class="path" id="pyPathText"></div>
+    <div class="diag-buttons">
+      <button id="btnPickPy">Chọn Photo Master…</button>
+      <button id="btnReconnect">Kết nối lại</button>
+    </div>
+    <p class="help">Chọn đồng bộ khi quay lại ứng dụng hoặc tự bấm Lấy từ PS.</p>
+    <button id="btnSync">Đồng bộ · Thông minh</button>
     <div class="checks">
       <span>WebSocket</span><b id="diagSocket" class="check-value">Đang kiểm tra</b>
       <span>Photoshop</span><b id="diagPs" class="check-value">Chưa kiểm tra</b>
@@ -67,13 +73,12 @@
       <span>Ứng dụng</span><b id="diagPython" class="check-value">Chưa kiểm tra</b>
       <span>Địa chỉ</span><b class="check-value">127.0.0.1:8765</b>
     </div>
-  </section>
-  <details class="card" id="diagnostics">
-    <summary>Hỗ trợ &amp; chẩn đoán</summary>
+
     <p class="help">Nếu không kết nối: mở Photo Master trên Windows, xác nhận plugin đang được nạp, thử kết nối lại và kiểm tra firewall/cổng 8765.</p>
     <div class="diag-buttons"><button id="btnRunDiag">Chạy kiểm tra</button><button id="btnCopyDiag">Sao chép báo cáo</button></div>
     <pre id="diagLog">Chưa có bản ghi. Mở mục này và chọn “Chạy kiểm tra”.</pre>
-  </details>
+    </div>
+  </section>
   <script src="bridge_panel.js"></script>
 </body>
 </html>

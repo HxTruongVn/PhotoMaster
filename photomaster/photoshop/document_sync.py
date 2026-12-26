@@ -36,6 +36,23 @@ class DocumentSyncMixin:
     _importing = False
     _next_probe = 0.0
 
+    _manual_sync = False
+    _event_sync = False
+
+    def _document_changed(self, manual, events):
+        if self._is_closing:
+            return
+        self._manual_sync, self._event_sync = manual, events
+        self._needs_check = True
+        if manual:
+            if self._probe_token:
+                self._probe_token.set()
+            if self._passive_read and getattr(self, "_silent_check", False) and not self._importing:
+                self._passive_read.set()
+        elif self._foreground():
+            self._next_probe = 0
+            self._probe_document()
+
     def _foreground(self):
         return (
             self.isVisible()
@@ -77,7 +94,8 @@ class DocumentSyncMixin:
 
     def _probe_document(self):
         if (
-            not self._foreground()
+            self._manual_sync
+            or not self._foreground()
             or self._editing_mask
             or self._running
             or self._preview_grabbing
@@ -108,7 +126,8 @@ class DocumentSyncMixin:
         if token.is_set():
             return
         if (
-            not self._foreground()
+            self._manual_sync
+            or not self._foreground()
             or self._editing_mask
             or self._running
             or self._preview_grabbing
@@ -120,6 +139,12 @@ class DocumentSyncMixin:
             self._next_probe = time.monotonic() + 3
             self.set_status("Chưa đồng bộ · " + error, "orange")
             return
+        self._event_sync = bool(info.get("events"))
+        self._manual_sync = bool(info.get("manualSync"))
+        if self._manual_sync:
+            return
+        if self._event_sync:
+            self._next_probe = time.monotonic() + 12
         if not info["count"]:
             if self.session.document_id:
                 self._clear_ps_view()
@@ -144,11 +169,41 @@ class DocumentSyncMixin:
             self.set_status("Tắt Hàng loạt để nhập vùng chọn của một ảnh.", "orange")
             return
         if not PhotoshopBridge.is_connected():
-            self.set_status("Hãy kết nối Bridge 4.1.", "orange")
+            self.set_status("Hãy kết nối PhotoMaster Bridge.", "orange")
             return
         self._pending_import = True
         if not self._preview_grabbing:
             self.load_active_ps_preview(check_only_if_changed=True)
+
+    def _full_source(self, key):
+        """Resolve a native-size source on explicit editing actions only."""
+        entry = self.session.sources.get(key)
+        if entry or not key[0] or key[1] is None or self.session.preview is None:
+            return entry
+        from photomaster.ui.automatic_tools import work
+
+        def load():
+            from tempfile import TemporaryDirectory
+            with TemporaryDirectory(dir=data_dir()) as folder:
+                path = Path(folder) / "source.png"
+                ps = PhotoshopBridge()
+                state = ps.snapshot(path, key[0])
+                info = ps.active_info()
+                if state != key[1] or (info["id"], info["history"]) != key:
+                    raise ValueError("Ảnh đã đổi. Hãy lấy lại từ Photoshop.")
+                return self.session.sources.photoshop(key, path)
+
+        self._editing_mask = True
+        try:
+            result = work(self, "Đang lấy ảnh gốc từ Photoshop…", load)
+            if key == self.edit_key():
+                return result
+        except InterruptedError:
+            PhotoshopBridge.abort_current()
+        except Exception as exc:
+            self.set_status(str(exc), "orange")
+        finally:
+            self._editing_mask = False
 
     def _read_pending_mask(self):
         if not self._pending_import:
@@ -348,6 +403,7 @@ class DocumentSyncMixin:
     def _connection_changed(self, connected):
         self._needs_check = True
         if not connected:
+            self._manual_sync = self._event_sync = False
             self._probe_token = None
             self._pending_import = False
             if self._passive_read is not None:
@@ -360,6 +416,7 @@ class DocumentSyncMixin:
         self._needs_check = True
         self._cancel_quick(clear=True)
         self._forget_mask()
+        self._native_info = None
         self.session.document_id = 0
         self.session.document_state = None
         self.session.proof_cache = None
@@ -408,7 +465,9 @@ class DocumentSyncMixin:
             or self.session.mask_edit
             or any(self.session.region_masks)
         )
+        need_full = self._pending_import or edited
         can_reuse = (
+            (not self._pending_import or self.session.sources.get(previous) is not None) and
             check_only_if_changed and self.session.preview is not None and not self._blocked_by_ps
         )
         cancelled = threading.Event()
@@ -446,31 +505,34 @@ class DocumentSyncMixin:
                     self.after(0, self._finish_check, False)
                     return
                 selected = paths or (pending_paths if expected == info["id"] else [])
-                state = ps.snapshot(dest, info["id"])
-                if state is not None and state != info.get("history"):
-                    self.after(0, self._finish_ps_view, info, None, [], "changed")
-                    return
                 key = (info["id"], info.get("history"))
-                if cancelled.is_set():
-                    self.after(0, self._finish_check, True)
-                    return
-                old = (
-                    self.session.sources.get(previous)
-                    if edited and previous[0] == key[0] and previous != key
-                    else None
-                )
-                entry = self.session.sources.photoshop(key, dest)
-                if old and old.path.exists():
-                    from PIL import Image, ImageChops
+                if info.get("previewRGB") and key[1] is not None and not need_full:
+                    small = np.array(ps.thumbnail(dest, key))
+                else:
+                    state = ps.snapshot(dest, info["id"])
+                    if state is not None and state != info.get("history"):
+                        self.after(0, self._finish_ps_view, info, None, [], "changed")
+                        return
+                    if cancelled.is_set():
+                        self.after(0, self._finish_check, True)
+                        return
+                    old = (
+                        self.session.sources.get(previous)
+                        if edited and previous[0] == key[0] and previous != key
+                        else None
+                    )
+                    entry = self.session.sources.photoshop(key, dest)
+                    if old and old.path.exists():
+                        from PIL import Image, ImageChops
 
-                    with Image.open(old.path) as a, Image.open(entry.path) as b:
-                        info["same_pixels"] = a.size == b.size and all(
-                            ImageChops.difference(a.crop(box), b.crop(box)).getbbox() is None
-                            for box in (
-                                (0, y, a.width, min(y + 128, a.height)) for y in range(0, a.height, 128)
+                        with Image.open(old.path) as a, Image.open(entry.path) as b:
+                            info["same_pixels"] = a.size == b.size and all(
+                                ImageChops.difference(a.crop(box), b.crop(box)).getbbox() is None
+                                for box in (
+                                    (0, y, a.width, min(y + 128, a.height)) for y in range(0, a.height, 128)
+                                )
                             )
-                        )
-                small = np.array(entry.rgb(preview=True))
+                    small = np.array(entry.rgb(preview=True))
                 landmarks = extract_preview_landmarks(small)
                 if cancelled.is_set():
                     self.after(0, self._finish_check, True)
@@ -565,6 +627,7 @@ class DocumentSyncMixin:
         self.session.document_id = info["id"]
         self.session.paths = paths if len(paths) > 1 else []
         self.session.document_state = info.get("history")
+        self._native_info = (self.edit_key(), info.get("width"), info.get("height"))
         if info.get("same_pixels") and self.session.preview is not None:
             self._on_tune_preview_changed()
         else:
@@ -579,7 +642,7 @@ class DocumentSyncMixin:
         if self._editing_mask or self._running or self._preview_grabbing:
             return
         if not PhotoshopBridge.is_connected():
-            self.set_status("Kết nối PhotoMaster Bridge 4.1 trước khi mở ảnh.", "orange")
+            self.set_status("Kết nối PhotoMaster Bridge trước khi mở ảnh.", "orange")
             return
         paths, _ = QFileDialog.getOpenFileNames(
             self,

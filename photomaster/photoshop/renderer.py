@@ -194,8 +194,10 @@ class PhotoshopRenderer:
                 if data["chk_cut"] and not source:
                     identity = (data["expected_id"], meta["state"])
                     if data.get("edit_mask"):
-                        with Image.open(backup) as original:
-                            rgb = np.asarray(original.convert("RGB"))
+                        rgb = None
+                        if data["edit_mask"] != "photoshop":
+                            with Image.open(backup) as original:
+                                rgb = np.asarray(original.convert("RGB"))
                         alpha = np.frombuffer(mask.read_bytes(), np.uint8).reshape(source_h, source_w)
 
                         return PhotoshopResult(engine, editor=(identity, rgb, alpha, color))

@@ -53,12 +53,13 @@ class PhotoshopBridge:
     SLOW_AFTER = (15.0, 35.0, 65.0)
 
     @staticmethod
-    def start_server(on_connection_changed=None, on_show_app=None):
+    def start_server(on_connection_changed=None, on_show_app=None, on_document_changed=None):
         srv = _UxpWsServer.get()
         if on_connection_changed is not None:
             srv.on_connection_changed = on_connection_changed
         if on_show_app is not None:
             srv.on_show_app = on_show_app
+        srv.on_document_changed = on_document_changed
         srv.start()
 
     @staticmethod
@@ -152,6 +153,33 @@ class PhotoshopBridge:
         if not info.get("id"):
             raise RuntimeError("Photoshop chưa mở được ảnh")
         return info
+
+    def thumbnail(self, dest, key):
+        """Preview-only. The RGB or PNG here must never enter ImageCache."""
+        from PIL import Image
+
+        raw = self.run_pipeline(
+            "thumbnail", ["BACKUP"],
+            dict(quick=True, srgb=True, expectedId=key[0], state=key[1],
+                 backupPath=str(dest.resolve())), timeout=20, settle_delay=0,
+        )
+        meta = json.loads(raw)
+        if meta.get("state") != key[1]:
+            raise ValueError("Ảnh đã thay đổi khi lấy ảnh nhỏ.")
+        if meta.get("rgb"):
+            size = meta["w"], meta["h"]
+            if any(type(n) is not int or not 0 < n <= 1280 for n in size):
+                raise ValueError("Kích thước ảnh xem nhanh không hợp lệ.")
+            if dest.stat().st_size != size[0]*size[1]*3:
+                raise ValueError("Thiếu dữ liệu ảnh xem nhanh.")
+            image = Image.frombytes("RGB", size, dest.read_bytes())
+        else:
+            with Image.open(dest) as png:
+                if png.format != "PNG" or max(png.size) > 1280:
+                    raise ValueError("Ảnh xem nhanh không hợp lệ.")
+                image = png.convert("RGB")
+        image.thumbnail((640, 640), Image.Resampling.LANCZOS)
+        return image
 
     def snapshot(self, dest, doc_id):
         raw = self.run_pipeline(

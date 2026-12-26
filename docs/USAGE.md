@@ -2,7 +2,16 @@
 
 ## KẾT NỐI LẠI 4.3.5
 
-Cập nhật cả ứng dụng và PhotoMaster Bridge qua Setup. Khởi động lại Photoshop một lần để nạp Bridge mới. Đóng Photo Master sẽ giữ Photoshop mở. Mở lại PhotoMaster_Photoshop.pyw hoặc dùng nút Mở Photo Master khi Bridge đã báo ngắt. Khi đã kết nối, nút này đưa cửa sổ ra trước. Bridge kiểm tra đường truyền mỗi 5 giây khi rảnh, không đọc tài liệu Photoshop. Khi mất kết nối, Bridge thử lại tự động. Trên panel 4.3.5 · R2, Kết nối lại kiểm tra phiên đang mở hoặc gọi trực tiếp tệp đã lưu khi chưa kết nối. Nếu Windows nhận lệnh nhưng app chưa kết nối sau 10 giây, Bridge báo chậm và tiếp tục thử nối. Nút này không xuất ảnh. Chọn Photo Master… dùng cho lần đầu hoặc khi thay đổi tệp chạy.
+Cập nhật cả ứng dụng và PhotoMaster Bridge qua Setup. Khởi động lại Photoshop một lần để nạp Bridge mới. Đóng Photo Master sẽ giữ Photoshop mở. Mở lại PhotoMaster_Photoshop.pyw hoặc dùng nút Mở Photo Master khi Bridge đã báo ngắt. Khi đã kết nối, nút này đưa cửa sổ ra trước. Bridge kiểm tra đường truyền mỗi 5 giây khi rảnh, không đọc tài liệu Photoshop. Khi mất kết nối, Bridge thử lại tự động. Trên panel 4.3.5 · R3, vào Cài đặt và hỗ trợ. Kết nối lại kiểm tra phiên đang mở hoặc gọi trực tiếp tệp đã lưu khi chưa kết nối. Nếu Windows nhận lệnh nhưng app chưa kết nối sau 10 giây, Bridge báo chậm và tiếp tục thử nối. Nút này không xuất ảnh. Chọn Photo Master… dùng cho lần đầu hoặc khi thay đổi tệp chạy.
+
+### Sửa mask trong Photoshop
+
+1. Mở ảnh đơn và bấm **Sửa mask trong PS…**. Nút này bật Tách nền. Chọn chủ thể hoặc lớp chỉnh vùng đủ điều kiện. Các lớp có biến dạng hoặc mở rộng chưa hỗ trợ trao đổi mask.
+2. Trong Photoshop, giữ nguyên tab nguồn. Trên bản **PM Mask**, chỉ tô Layer Mask đã chọn. Trắng giữ, đen bỏ. Với lớp cục bộ, chỉ tô trong hình chữ nhật có dữ liệu. Đừng cắt, xoay hoặc đổi kích thước bản tạm.
+3. Trở lại hộp thoại Photo Master để xem mask nhỏ. Chế độ thủ công cần bấm **Cập nhật**. Nếu sai tab, chọn lại bản PM Mask. Nếu ảnh gốc vừa đổi, hủy và lấy lại ảnh.
+4. **Nhận và đóng bản tạm** chỉ lấy mask. Mọi thay đổi khác trên bản sao sẽ mất. **Hủy** giữ bản tạm đã sửa trong PS để tự kiểm tra. Khi mất kết nối, kiểm tra tab tạm còn mở trước khi thử lại.
+5. Dùng Ctrl+P kiểm tra trước F2. **Dừng tác vụ** trên Bridge gửi yêu cầu dừng ở bước Photoshop cho phép. Kiểm tra tệp đã ghi trước khi xuất lại.
+
 
 ## DỰNG THỬ TRONG PHOTOSHOP
 

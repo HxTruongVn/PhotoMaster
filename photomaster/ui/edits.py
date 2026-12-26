@@ -254,7 +254,7 @@ class EditMixin:
         if self._running or self._editing_mask or self._preview_grabbing:
             return
         key = self.edit_key()
-        entry = self.session.sources.get(key)
+        entry = self.session.sources.get(key) if self.local else self._full_source(key)
         if not entry or self.session.preview is None or self.chk_batch.isChecked():
             self.set_status("Mở một ảnh và tắt Hàng loạt trước.", "orange")
             return

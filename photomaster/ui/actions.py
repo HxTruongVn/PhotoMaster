@@ -7,17 +7,21 @@ from PySide6.QtWidgets import QAbstractButton, QMenu, QMessageBox
 
 
 def image_info(w):
-    source = w.session.sources.get(w.edit_key())
-    if source is None:
-        w.set_status("Mở ảnh trước khi xem thông tin.", "orange")
-        return
-    try:
-        # Read only the snapshot header, not the entire original or a fresh PS export.
-        with Image.open(source.path) as image:
-            size = f"{image.width} × {image.height} px"
-    except OSError:
-        w.set_status("Ảnh đệm không còn khả dụng. Hãy nạp lại ảnh.", "orange")
-        return
+    native = getattr(w, "_native_info", None)
+    if native and native[0] == w.edit_key() and native[1] and native[2]:
+        size = f"{native[1]} × {native[2]} px"
+    else:
+        source = w.session.sources.get(w.edit_key())
+        if source is None:
+            w.set_status("Mở ảnh trước khi xem thông tin.", "orange")
+            return
+        try:
+            # Read only the snapshot header, not the entire original or a fresh PS export.
+            with Image.open(source.path) as image:
+                size = f"{image.width} × {image.height} px"
+        except OSError:
+            w.set_status("Ảnh đệm không còn khả dụng. Hãy nạp lại ảnh.", "orange")
+            return
     dialog = QMessageBox(w)
     dialog.setWindowTitle("Thông tin ảnh")
     dialog.setTextFormat(Qt.PlainText)
