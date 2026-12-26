@@ -17,8 +17,9 @@ from photomaster import __version__
 
 HELP = "https://developer.adobe.com/photoshop/uxp/2022/guides/devtool/installation/"
 LOG = jobs.LOG
-INK, GRAY, BLUE = "#162c43", "#425973", "#065db7"
-WHITE, PAPER = "#ffffff", "#eef3f8"
+INK, GRAY, BLUE = "#17212f", "#5b6778", "#1f5fd6"
+WHITE, PAPER = "#ffffff", "#f3f5f9"
+SOFT, LINE = "#e8eefb", "#dde3ec"
 
 
 def installer_command(check):
@@ -74,89 +75,129 @@ class Wizard:
         self.error_detail = ""
         self.scan_id = 0
         self.bridge_buttons = []
-        head = tk.Frame(root, bg=INK, padx=24, pady=15)
-        head.pack(fill="x")
-        self.label(head, "Photo Master", 18, WHITE, True, INK).pack(side="left")
-        self.label(head, f"THIẾT LẬP    /    {__version__}", 10, "#b5d8ff", True, INK).pack(side="right")
-        body = tk.Frame(root, bg=PAPER, padx=20, pady=12)
+        self.advanced = False
+        self.bridge_ok = None
+        head_box = tk.Frame(root, bg=WHITE, padx=24, pady=14)
+        head_box.pack(fill="x")
+        logo = cfg.ROOT / "Icon" / "app.png"
+        if logo.is_file():
+            self.logo = tk.PhotoImage(master=root, file=str(logo))
+            root.iconphoto(True, self.logo)
+            tk.Label(head_box, image=self.logo, bg=WHITE).pack()
+        self.label(head_box, "Photo Master", 18, INK, True).pack()
+        self.step = self.label(head_box, "")
+        self.step.pack()
+        body = tk.Frame(root, bg=PAPER, padx=20, pady=14)
         body.pack(fill="both", expand=True)
-        options = tk.Frame(body, bg=PAPER)
-        options.pack(fill="x", pady=(0, 10))
-        for name, value in [("Độc lập", "Standalone"), ("Kết nối Photoshop", "Photoshop")]:
+
+        pick = self.card(body, "1. Bạn muốn làm việc theo cách nào?")
+        row = tk.Frame(pick, bg=WHITE)
+        row.pack(fill="x")
+        for column, (name, hint, value) in enumerate(
+            [
+                ("Dùng độc lập", "Không cần Photoshop", "Standalone"),
+                ("Dùng với Photoshop", "Cài thêm PhotoMaster Bridge", "Photoshop"),
+            ]
+        ):
             tk.Radiobutton(
-                options,
-                text=name,
+                row,
+                text=f"{name}\n{hint}",
                 variable=self.mode,
                 value=value,
                 command=self.refresh,
-                font=("Segoe UI", 11, "bold"),
-                bg=PAPER,
+                indicatoron=False,
+                font=("Segoe UI", 11),
+                bg=WHITE,
                 fg=INK,
-                activebackground=PAPER,
-                selectcolor=WHITE,
+                selectcolor=SOFT,
+                activebackground=SOFT,
+                relief="solid",
+                offrelief="solid",
+                overrelief="solid",
+                borderwidth=1,
+                padx=12,
+                pady=10,
                 cursor="hand2",
-            ).pack(side="left", padx=(0, 18))
+            ).grid(row=0, column=column, sticky="ew", padx=(0, 8) if column == 0 else 0)
+            row.columnconfigure(column, weight=1, uniform="mode")
 
-        app = self.card(body, "01    Môi trường ứng dụng")
-        self.label(
-            app,
-            "Photo Master đã đóng gói • Dùng môi trường đi kèm"
-            if cfg.FROZEN
-            else f"Python {sys.version.split()[0]}   •   Dùng chung .venv cho cả hai chế độ",
-        ).pack(anchor="w")
-        path = ttk.Entry(app, textvariable=self.path_var(), state="readonly", width=72)
-        path.pack(fill="x", pady=(7, 8))
-        self.status = self.label(app, "", 10, BLUE, True)
+        app = self.app = self.card(body, "2. Chuẩn bị ứng dụng")
+        self.location = tk.StringVar(value=str(cfg.ROOT))
+        self.status = self.label(app, "", 13, BLUE, True)
         self.status.pack(anchor="w")
-        self.progress = ttk.Progressbar(app, mode="indeterminate")
-        self.progress.pack(fill="x", pady=6)
         self.note = self.label(app, "")
-        self.note.pack(anchor="w")
-        self.uxp = self.card(body, "02    PhotoMaster Bridge")
+        self.note.pack(anchor="w", pady=(2, 6))
+        self.progress = ttk.Progressbar(app, mode="indeterminate")
+        self.progress.pack(fill="x")
+
+        self.uxp = self.card(body, "3. Kết nối Photoshop")
         self.plugin_dir = None
         self.candidates = []
-        self.bridge_path = tk.StringVar(value=str(self.plugin_dir or "Chưa chọn nơi cài Bridge"))
+        self.bridge_path = tk.StringVar(value="Chưa chọn nơi cài Bridge")
+        self.label(self.uxp, "Đóng Photoshop, chọn nơi cài plugin, rồi bấm nút bên dưới. Sau đó mở lại Photoshop.").pack(anchor="w")
         dest = tk.Frame(self.uxp, bg=WHITE)
-        dest.pack(fill="x", pady=4)
-        self.sync_button = self.button(dest, "Cài / cập nhật", self.require_bridge, True)
-        self.sync_button.pack(side="left", padx=(0, 6))
-        choose = self.button(dest, "Chọn nơi cài…", self.choose_bridge)
-        choose.pack(side="left", padx=(0, 6))
-        self.bridge_buttons.append(choose)
-        self.targets = ttk.Combobox(dest, textvariable=self.bridge_path, state="readonly", width=42)
-        self.targets.pack(side="left", fill="x", expand=True)
+        dest.pack(fill="x", pady=8)
+        self.targets = ttk.Combobox(dest, textvariable=self.bridge_path, state="readonly", width=40)
+        self.targets.pack(side="left", fill="x", expand=True, padx=(0, 8))
         self.targets.bind("<<ComboboxSelected>>", self.select_target)
+        choose = self.button(dest, "Chọn thư mục…", self.choose_bridge)
+        choose.pack(side="left", padx=(0, 8))
+        self.sync_button = self.button(dest, "Cài Bridge", self.require_bridge, True)
+        self.sync_button.pack(side="left")
+        self.bridge_buttons.append(choose)
         self.scanned = False
-        for step in (
-            "1. Đóng Photoshop. Chọn đường dẫn từ danh sách hoặc Chọn nơi cài… rồi bấm Cài / cập nhật.",
-            "2. Mở lại Photoshop. Nếu cần nạp bản phát triển, dùng UXP Developer Tool → Add Plugin → Load.",
-            f"3. Mở PhotoMaster Bridge → Chọn Photo Master… → {cfg.APP_PS.name}.",
-        ):
-            self.label(self.uxp, step).pack(anchor="w")
-        row = tk.Frame(self.uxp, bg=WHITE)
-        row.pack(fill="x", pady=(8, 2))
+        self.link = self.label(self.uxp, "", 10, BLUE, True)
+        self.link.pack(anchor="w")
+
+        more = tk.Frame(self.uxp, bg=WHITE)
+
+        def toggle():
+            if more.winfo_manager():
+                more.pack_forget()
+            else:
+                more.pack(fill="x", pady=(6, 0))
+            self.refresh()
+
+        self.button(self.uxp, "Gặp khó khăn? Xem cách làm thủ công", toggle).pack(anchor="w", pady=(6, 0))
+        self.label(
+            more,
+            "Nạp thủ công: mở UXP Developer Tool → Add Plugin → chọn manifest.json → Load.\n"
+            f"Trong PhotoMaster Bridge, bấm Chọn Photo Master… → {cfg.APP_PS.name}.",
+        ).pack(anchor="w", pady=(0, 6))
+        tools = tk.Frame(more, bg=WHITE)
+        tools.pack(fill="x")
         for title, callback in [
-            ("Cài UXP", lambda: webbrowser.open(HELP)),
-            ("Chọn PS…", self.select_ps),
+            ("Tải UXP Developer Tool", lambda: webbrowser.open(HELP)),
             ("Tìm manifest.json", self.locate_bridge),
             ("Tìm ứng dụng", lambda: self.locate(cfg.APP_PS)),
+            ("Chọn Photoshop.exe…", self.select_ps),
         ]:
-            b = self.button(row, title, callback)
+            b = self.button(tools, title, callback)
             b.pack(side="left", padx=(0, 6))
             self.bridge_buttons.append(b)
-        self.link = self.label(self.uxp, "", 10, BLUE, True)
-        self.link.pack(anchor="w", pady=(7, 0))
+
         self.bottom = tk.Frame(body, bg=PAPER)
-        self.bottom.pack(fill="x", pady=(6, 0))
-        self.button(self.bottom, "Nhật ký", self.log).pack(side="left")
+        self.bottom.pack(fill="x", pady=(4, 0))
+        self.main = self.button(self.bottom, "Kiểm tra", self.action, True)
+        self.main.configure(font=("Segoe UI", 12, "bold"), pady=11)
+        self.main.pack(fill="x", pady=(0, 8))
+        def toggle_advanced():
+            self.advanced = not self.advanced
+            self.refresh()
+
+        self.more_button = self.button(self.bottom, "Cài đặt và trợ giúp", toggle_advanced)
+        self.more_button.pack(pady=(0, 6))
+        self.extra = tk.Frame(self.bottom, bg=PAPER)
+        self.button(self.extra, "Xem nhật ký", self.log).pack(side="left")
         if not cfg.FROZEN:
             from .maintenance_window import show as manage
 
-            self.manage = self.button(self.bottom, "Quản lý cài đặt…", lambda: manage(self))
+            self.manage = self.button(self.extra, "Quản lý cài đặt…", lambda: manage(self))
             self.manage.pack(side="left", padx=6)
-        self.main = self.button(self.bottom, "Kiểm tra", self.action, True)
-        self.main.pack(side="right")
-        self.button(self.bottom, "Đóng", self.close).pack(side="right", padx=8)
+        self.button(self.extra, "Đóng", self.close).pack(side="right")
+        root.bind("<Return>", lambda _e: self.action())
+        root.bind("<Escape>", lambda _e: self.close())
+        root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.refresh()
         root.update_idletasks()
@@ -169,14 +210,10 @@ class Wizard:
             self.start(True)
         root.after(120, self.poll)
 
-    def path_var(self):
-        self.location = tk.StringVar(value=str(cfg.ROOT))
-        return self.location
-
     def card(self, parent, title):
-        box = tk.Frame(parent, bg=WHITE, padx=16, pady=10)
-        box.pack(fill="x", pady=(0, 8))
-        self.label(box, title, 12, INK, True).pack(anchor="w", pady=(0, 4))
+        box = tk.Frame(parent, bg=WHITE, padx=16, pady=12, highlightbackground=LINE, highlightthickness=1)
+        box.pack(fill="x", pady=(0, 10))
+        self.label(box, title, 11, INK, True).pack(anchor="w", pady=(0, 8))
         return box
 
     @staticmethod
@@ -202,7 +239,7 @@ class Wizard:
             cursor="hand2",
             padx=12,
             pady=7,
-            bg=BLUE if primary else "#dce8f5",
+            bg=BLUE if primary else SOFT,
             fg=WHITE if primary else INK,
             font=("Segoe UI", 10, "bold"),
         )
@@ -216,17 +253,37 @@ class Wizard:
             self.targets.configure(state="disabled" if self.busy else "readonly")
             if not self.scanned and not self.busy:
                 self.scan_bridge()
-            if not self.uxp.winfo_manager():
-                self.uxp.pack(fill="x", before=self.bottom, pady=(0, 8))
-        else:
-            self.uxp.pack_forget()
         if hasattr(self, "manage"):
             self.manage.configure(state="disabled" if self.busy else "normal")
+        need_bridge = ps and self.ready and self.bridge_ok is False
+        compact = self.ready and not need_bridge and not self.advanced
+        self.app.pack_forget()
+        self.uxp.pack_forget()
+        self.extra.pack_forget()
+        if not compact:
+            if not need_bridge or self.advanced:
+                self.app.pack(fill="x", before=self.bottom, pady=(0, 10))
+            if ps and (self.ready or self.advanced):
+                self.uxp.pack(fill="x", before=self.bottom, pady=(0, 10))
+        if self.advanced or not self.ready:
+            self.extra.pack(fill="x")
+        self.step.configure(
+            text="Bước 2/3  •  Chuẩn bị ứng dụng"
+            if not self.ready
+            else "Bước 3/3  •  Nối với Photoshop"
+            if need_bridge
+            else "Sẵn sàng"
+        )
+        if need_bridge and not self.advanced:
+            self.sync_button.pack_forget()  # tránh hai nút cài cùng lúc
+        else:
+            self.sync_button.pack(side="left")
+        self.more_button.configure(text="Thu gọn" if self.advanced else "Cài đặt và trợ giúp")
         self.main.configure(
             state="disabled" if self.busy else "normal",
             text="Đang xử lý…"
             if self.busy
-            else ("Mở cùng Photoshop" if ps else "Mở Photo Master")
+            else ("Cài plugin và mở" if need_bridge else "Mở Photo Master")
             if self.ready
             else "Cài đặt / sửa lỗi",
         )
@@ -290,6 +347,8 @@ class Wizard:
             self.plugin_dir = target
             self.bridge_path.set(str(target))
             self.link.configure(text=status, fg=BLUE)
+            self.bridge_ok = status.startswith("Tệp")
+            self.refresh()
             if backup:
                 messagebox.showinfo(
                     "Đã cập nhật Bridge", "Đã sao lưu tại\n" + str(backup), parent=self.root
@@ -402,6 +461,8 @@ class Wizard:
                 self.bridge_path.set(str(folder or "Chưa chọn nơi cài Bridge"))
                 self.targets.configure(values=[str(f) for f in choices])
                 self.link.configure(text=status)
+                self.bridge_ok = status.startswith("Tệp")
+                self.refresh()
         elif kind == "confirm":
             title, text, reply = value
             answer = False
