@@ -31,8 +31,8 @@ Module paths starting with core/, ui/, caf/, standalone/ or photoshop/ are relat
 
 ## Three render paths
 
-1. **Quick preview** uses local pixels even in Photoshop mode. It approximates missing content from edge colors for interactive changes. It cannot establish final CAF quality.
-2. **Standalone export** applies the frame and portrait settings locally. The CAF extractor returns an RGBA patch. Engines include Telea, patch approximation and optional LaMa ONNX. Verify model availability before comparing engines.
+1. **Quick preview** uses local pixels even in Photoshop mode. With CAF enabled, overlay orange on the missing target only. Skip synthesis and keep the overlay out of export.
+2. **Standalone export** applies the frame and portrait settings locally. Ctrl+P uses the export renderer and retains one full-resolution proof for F2 while file identity, render settings and edit dependencies match. The CAF extractor returns an RGBA patch. Engines include Telea, patch approximation and optional LaMa ONNX. Verify model availability before comparing engines.
 3. **Photoshop proof and export** run through PhotoMasterBridge/portrait_pipeline.js on a working copy. Native CAF reads merged pixels after edits and uses cafSelection and cafBlend to build the masked PM · CAF layer. A Python CAF engine in this path can require an additional proof to obtain pixels.
 
 ### CAF geometry
@@ -40,7 +40,7 @@ Module paths starting with core/, ui/, caf/, standalone/ or photoshop/ are relat
 - Transform image coverage with the same geometry as the frame. A black or white source pixel is valid content.
 - With background removal enabled, use the subject mask to decide which missing pixels need subject continuation. Check the 128 threshold and nearest-subject propagation in caf/core.py when inspecting shoulder edges.
 - Distinguish the missing area, overlap used for synthesis and final blend. Check pixels outside the blend separately. A fully covered frame should need no fill.
-- Compare outputs with the same source, crop, angle, background and overlap. A color seam in quick preview alone does not prove an export defect.
+- Compare outputs with the same source, crop, angle, background and overlap. Ctrl+P can retain raw RGB before the CAF layer mask. F2 replays it with the blend mask only for matching single-document jobs, history, settings and input file digests. A Bridge without this optional output recomputes native CAF.
 
 ## Bridge lifecycle
 

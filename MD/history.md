@@ -59,3 +59,8 @@ Trước đây người dùng bật tách nền ở bên phải rồi phải tì
 ## 2026-12-26 · Phân thanh công cụ theo công việc
 
 Người dùng khó hiểu tên Dự án và phải tìm lệnh xem ảnh giữa các nút nhập, xuất. Thanh trên nay dành cho ảnh nguồn và menu phiên chỉnh sửa. Các thao tác xem và hoàn tác nằm dưới ảnh, ứng dụng ngoài ở cạnh nút xuất. Gợi ý phím tắt chỉ hiện tạm thời để người dùng vẫn đọc được kết quả xử lý. Giữ nguyên cách nhận F2 riêng của từng chế độ để tránh chạy lặp.
+
+
+## 2026-12-26 · Tách vùng cần bù khỏi kết quả CAF
+
+Kéo màu mép tạo vệt dài ở vai áo và khiến người dùng khó đánh giá ảnh sẽ xuất. Khi chỉnh khung, Photo Master chỉ tô vùng thiếu bằng màu cam. Ctrl+P dựng thử theo bộ xử lý đã chọn. F2 có thể dùng lại ảnh độc lập hoặc phần bù của Photoshop khi đầu vào còn khớp. Giữ thao tác dựng thử tùy chọn để người làm hàng loạt vẫn xuất thẳng.

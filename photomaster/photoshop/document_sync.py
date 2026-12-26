@@ -344,6 +344,7 @@ class DocumentSyncMixin:
             self._needs_check = True
             self._probe_token = None
             self.session.proof_cache = None
+            self.session.caf_patch = None
             self._request_stop()
 
     def _connection_changed(self, connected):
@@ -364,7 +365,8 @@ class DocumentSyncMixin:
         self.session.document_id = 0
         self.session.document_state = None
         self.session.proof_cache = None
-        self.ps_render.setText("Xem bằng PS")
+        self.session.caf_patch = None
+        self.ps_render.setText("Dựng thử")
         self.session.paths = []
         self.session.preview = self.session.landmarks = None
         self.canvas.current = self.canvas.original = None
@@ -512,6 +514,7 @@ class DocumentSyncMixin:
         self._passive_read = None
         self._cancel_quick(clear=True)
         self.session.proof_cache = None
+        self.session.caf_patch = None
         self._preview_grabbing = False
         self.btn_pick_preview.setEnabled(True)
         self.btn_grab_ps.setEnabled(True)

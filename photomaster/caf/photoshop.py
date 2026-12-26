@@ -1,6 +1,7 @@
 """Prepare CAF selections in output coordinates for the existing UXP render."""
 
 from pathlib import Path
+import hashlib
 import math
 import uuid
 from PIL import Image
@@ -8,7 +9,32 @@ from photomaster.core.framing import transform_frame
 from .core import plan_frame, options, extract
 
 
-def prepare(ps, cfg, data, tmp, stop):
+def patch_key(cfg, opt, root):
+    """Identify the actual UXP job, including masks, spill and region files."""
+    ignore = {"previewPath", "reopen", "keep", "psd", "engine"}
+    def freeze(value):
+        if isinstance(value, dict):
+            return tuple((k, freeze(v)) for k, v in sorted(value.items()))
+        if isinstance(value, (list, tuple)):
+            return tuple(map(freeze, value))
+        if isinstance(value, str) and value.startswith(str(root) + "/"):
+            return Path(value).name
+        if isinstance(value, str) and value.startswith(str(root) + "\\"):
+            return Path(value).name
+        return value
+
+    files = []
+    for path in sorted(root.iterdir()):
+        if path.is_file():
+            digest = hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            files.append((path.name, digest.digest()))
+    return freeze({k: v for k, v in cfg.items() if k not in ignore}), freeze(opt), files
+
+
+def prepare(ps, cfg, data, tmp, stop, cached=None):
     if stop():
         raise InterruptedError()
     size = cfg["sourceW"], cfg["sourceH"]
@@ -44,7 +70,17 @@ def prepare(ps, cfg, data, tmp, stop):
     if stop():
         raise InterruptedError()
     root = Path(tmp)
-    if opt["engine"] == "photoshop":
+    cacheable = (cfg.get("expectedId") is not None and cfg.get("state") is not None
+                 and not cfg.get("batchSource") and not data.get("batch"))
+    saving = cacheable and data.get("preview") and not data.get("edit_mask")
+    key = patch_key(cfg, opt, root) if cacheable and (saving or cached) else None
+    rgb = root / "patch.rgb"
+    if not saving and key is not None and cached and key == cached[0] and len(cached[1]) == w*h*3:
+        rgb.write_bytes(cached[1])
+        cfg["cafPatch"] = str(rgb)
+    elif opt["engine"] == "photoshop":
+        if saving:
+            cfg["cafCachePath"] = str(rgb)
         selection = root / "caf.raw"
         selection.write_bytes(plan.generation.tobytes())
         cfg["cafSelection"] = str(selection)
@@ -61,9 +97,10 @@ def prepare(ps, cfg, data, tmp, stop):
             raise InterruptedError()
         with Image.open(proof) as im:
             patch = extract(im.convert("RGB"), plan, opt["engine"], stop)
-        rgb = root / "patch.rgb"
         rgb.write_bytes(patch.convert("RGB").tobytes())
         cfg["cafPatch"] = str(rgb)
     blend = root / "blend.raw"
     blend.write_bytes(plan.blend.tobytes())
     cfg["cafBlend"] = str(blend)
+    if saving:
+        return key, rgb

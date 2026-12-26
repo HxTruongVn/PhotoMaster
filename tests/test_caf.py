@@ -108,7 +108,8 @@ class Caf(unittest.TestCase):
             self.assertIs(complete(img, m, d, lambda: False, alpha)[0], img)
             alpha.paste(255, (10, 50, 80, 100))
             a, _ = complete(img, m, d, lambda: False, alpha, quick=True)
-            self.assertEqual(a.getpixel((0, 60)), (255, 0, 0))
+            self.assertEqual(a.getpixel((0, 60)), (128, 95, 117))
+            self.assertEqual(img.getpixel((0, 60)), background)
             self.assertEqual(a.getpixel((0, 40)), background)
             complete(img, m, dict(d, chk_cut=False), lambda: False, quick=True)
             f.assert_not_called()
@@ -187,6 +188,39 @@ class Caf(unittest.TestCase):
             matte = Image.frombytes("L", self.im.size, Path(cfg["cafBlend"]).read_bytes())
             self.assertEqual(matte.getbbox(), (0, 60, 10, 120))
             ps.run_pipeline.assert_not_called()
+
+    def test_only_matching_proof_reuses_patch(self):
+        ps = Mock()
+        data = dict(caf_options=dict(engine="photoshop", overlap=2, feather=1))
+        with tempfile.TemporaryDirectory() as t:
+            cfg = self.cfg()
+            cfg["maskPath"] = str(Path(t) / "selection.raw")
+            Path(cfg["maskPath"]).write_bytes(bytes([255]) * 24000)
+            key, file = prepare(ps, cfg, dict(data, preview=True), t, lambda: False)
+            self.assertEqual(cfg["cafCachePath"], str(file))
+            saved = key, self.im.tobytes()
+        for change in ({}, {"shift": 0.07}, {"state": 8}, {"expectedId": 33},
+                       {"bright": 1}, {"different_mask": True}, {"batch": True},
+                       {"feather": 0}, {"overlap": 3}):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as t:
+                cfg = self.cfg()
+                cfg["maskPath"] = str(Path(t) / "selection.raw")
+                Path(cfg["maskPath"]).write_bytes(bytes([250 if "different_mask" in change else 255]) * 24000)
+                for name in ("shift", "state", "expectedId", "bright"):
+                    if name in change:
+                        cfg[name] = change[name]
+                options = dict(data["caf_options"])
+                for name in ("overlap", "feather"):
+                    if name in change:
+                        options[name] = change[name]
+                prepare(ps, cfg, dict(caf_options=options, batch=change.get("batch")), t,
+                        lambda: False, saved)
+                if change:
+                    self.assertIn("cafSelection", cfg)
+                else:
+                    self.assertNotIn("cafSelection", cfg)
+                    self.assertEqual(Path(cfg["cafPatch"]).read_bytes(), saved[1])
+        ps.run_pipeline.assert_not_called()
 
     def test_lama_shape(self):
         from photomaster.caf import lama

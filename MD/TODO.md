@@ -24,7 +24,7 @@ Use matching app and Bridge versions. Leave Photoshop and one document open. Clo
 
 **Pass** — The panel reconnects without restarting Photoshop. Lấy từ PS returns the active document each time. Record time to reconnect and whether manual intervention was needed.
 
-### PM002 · Xem bằng PS
+### PM002 · Dựng thử trong Photoshop
 
 Open a disposable layered PSD, then a JPEG. Try proof with CAF on and off. Repeat during Crop Preview, then finish or cancel the crop and retry. Check the source tab, layer stack and preview identity.
 
@@ -42,7 +42,7 @@ Start a proof, cancel it, then repeat while closing Photoshop during the request
 
 Use a test portrait with sloping shoulders and a plain background. Compare a crop inside the image, one beyond a side and one beyond a rotated corner. Toggle background removal and compare two overlap values. Save the same settings for quick preview, standalone export and PS proof.
 
-**Pass** — No fill on fully covered input. Outside the intended blend, compare with a CAF-off control before JPEG encoding. Inspect seams, straight shelf-like edges and shirt texture at 100%. Record the engine and distinguish preview artifacts from final output defects.
+**Pass** — No fill on fully covered input. Outside the intended blend, compare with a CAF-off control before JPEG encoding. Check orange coverage, then verify Ctrl+P and F2 with an unchanged document and after a history change. Inspect seams, straight shelf-like edges and shirt texture at 100%. Record the engine and distinguish preview artifacts from final output defects.
 
 ### PM005 · Setup and Bridge update
 

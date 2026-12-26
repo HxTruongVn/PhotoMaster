@@ -116,7 +116,7 @@ def install(w):
     if not w.local:
         bind(w.import_mask_btn, "Dùng vùng chọn đang có trong Photoshop để tạo lớp")
         bind(w.btn_grab_ps, "Nạp lại tài liệu đang mở trong Photoshop", "Ctrl+Shift+O")
-        bind(w.ps_render, "Dựng bản xem thử bằng Photoshop", "Ctrl+P")
+    bind(w.ps_render, "Dựng thử ở kích thước xuất với bộ xử lý đã chọn", "Ctrl+P")
     for label, item in w.bg_mode._buttons.items():
         item.setToolTip("Chọn màu nền · " + label)
     for item in w.sections.values():

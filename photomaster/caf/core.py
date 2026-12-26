@@ -84,7 +84,7 @@ def edge_samples(missing):
     return outside, indices[labels[outside]]
 
 
-def plan_frame(missing, cfg, alpha=None):
+def target_mask(missing, alpha=None):
     """Restrict the geometric gap by the already edited portrait mask."""
     if not missing.getbbox():
         return None
@@ -98,6 +98,13 @@ def plan_frame(missing, cfg, alpha=None):
         target = np.zeros(missing.size[::-1], np.uint8)
         target[outside] = visible.astype(np.uint8) * 255
         missing = Image.fromarray(target)
+    return missing
+
+
+def plan_frame(missing, cfg, alpha=None):
+    missing = target_mask(missing, alpha)
+    if missing is None:
+        return None
     plan = masks(missing, cfg["overlap"], cfg["feather"])
     if alpha is not None:
         keep = np.maximum(np.asarray(missing), np.asarray(alpha))
@@ -121,16 +128,13 @@ def complete(image, missing, data, stop, alpha=None, quick=False):
     if data.get("chk_cut") and alpha is None:
         raise ValueError("Thiếu mask chủ thể sau khi căn khung.")
     if quick:
-        outside, donors = edge_samples(missing)
-        if alpha is not None:
-            visible = np.asarray(alpha).ravel()[donors] >= 128
-            if not visible.any():
-                return image, None
-            donors = donors[visible]
-            outside[outside] = visible
-        pixels = np.array(image)
-        pixels[outside] = pixels.reshape(-1, 3)[donors]
-        return Image.fromarray(pixels), None
+        # Only indicate missing content. Never sample colour from a neighbour.
+        target = target_mask(missing, alpha)
+        if target is None:
+            return image, None
+        tint = Image.new("RGB", image.size, (255, 112, 20))
+        overlay = Image.composite(tint, image, target.point(lambda v: v * 0.46))
+        return overlay, None
     cfg = options(data)
     plan = plan_frame(missing, cfg, alpha)
     if plan is None:
@@ -147,4 +151,7 @@ def portrait(src, preview_size, lm, params, crop, data, stop, alpha=None):
     if not data.get("caf"):
         return crop
     missing = transform_frame(Image.new("L", src.size, 0), preview_size, lm, params, 255)
-    return complete(crop, missing, data, stop, alpha, quick=data.get("preview", False))[0]
+    result = complete(crop, missing, data, stop, alpha, quick=data.get("preview", False))[0]
+    if data.get("preview"):
+        data["_has_gap"] = result is not crop
+    return result

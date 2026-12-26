@@ -4,6 +4,8 @@
 
 ## Chưa phát hành
 
+- `feat(caf)` Đánh dấu vùng thiếu bằng màu cam khi căn khung. Thêm Dựng thử (Ctrl+P) cho cả hai chế độ. F2 dùng lại kết quả phù hợp trên ảnh đơn. Cập nhật Bridge để giữ được phần bù từ Photoshop.
+
 - `feat(ui)` Gộp thanh ảnh nguồn và thương hiệu, đưa phiên chỉnh sửa vào menu ⋯, thêm thông tin ảnh, phím tắt và gợi ý khi rê chuột. Đưa hoàn tác xuống dưới ảnh và ứng dụng ngoài về cạnh Xuất ảnh.
 
 - `refactor(repo)` Đưa Setup, hai tệp chạy và Bridge 4.3.5 lên gốc, loại bản 2.2.0 khỏi cây hiện hành. Xem [hướng dẫn chuyển thư mục](../README.md) và [tài liệu ngoại tuyến](../docs/USAGE.md).

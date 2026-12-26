@@ -60,6 +60,7 @@ class StandaloneWindow(StudioWindow):
         if not hasattr(self, "_preview_timer"):
             return
         self._generation += 1
+        self.ps_render.setText("Dựng thử")
         self._queued_preview = False
         self._preview_timer.stop()
         if not self.session.paths or self._running or self._is_closing:
@@ -72,7 +73,7 @@ class StandaloneWindow(StudioWindow):
         if not self.chk_cut.isChecked():
             self._want_editor = False
             self._show_plain()
-            self.set_status("Đang chạy CAF…", "blue")
+            self.set_status("Đang kiểm tra vùng thiếu…", "blue")
         else:
             self.set_status("Đang cập nhật nền ảnh đầu tiên…", "blue")
         self._preview_timer.start(180)
@@ -155,11 +156,11 @@ class StandaloneWindow(StudioWindow):
             except Exception as exc:
                 error = str(exc)
             finally:
-                self.after(0, self._finish_preview, gen, result, error)
+                self.after(0, self._finish_preview, gen, result, error, data.get("_has_gap", False))
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _finish_preview(self, gen, result, error):
+    def _finish_preview(self, gen, result, error, gap=False):
         self._busy_preview = False
         if self._is_closing or self._running:
             return
@@ -171,7 +172,7 @@ class StandaloneWindow(StudioWindow):
                 )
                 self.canvas.update()
                 count = len(self.session.paths)
-                label = "Xem nhanh · CAF nháp" if self.caf_enabled.isChecked() else "Nền"
+                label = "Xem nhanh · Màu cam là vùng cần bù" if gap else "Xem nhanh"
                 self.set_status(f"{label} · Ảnh 1/{count} · Giữ So sánh để xem gốc", "green")
 
                 if self._want_editor and self.renderer.cache:
@@ -208,6 +209,7 @@ class StandaloneWindow(StudioWindow):
         self._load_paths(paths)
 
     def _load_paths(self, paths):
+        self.renderer.proof = None
         self._forget_mask()
         self.session.paths = []
         self._schedule_preview()
@@ -248,6 +250,80 @@ class StandaloneWindow(StudioWindow):
         self.session.paths = paths
         self.set_status(f"Độc lập · {len(paths)} ảnh · {Path(paths[0]).name}", "blue")
         self._accept_preview(small, lm)
+
+    def _render_proof(self):
+        """Run the export renderer off the GUI thread without writing a file."""
+        if self._running or self._preview_grabbing or self._editing_mask or self._is_closing:
+            return
+        if self.chk_batch.isChecked() or not self.session.paths or self.session.preview is None:
+            self.set_status("Mở một ảnh và tắt Hàng loạt để dựng thử.", "orange")
+            return
+        try:
+            data = self._read_controls()
+            validate_output(data)
+            color = background_color(data)
+        except ValueError as exc:
+            self.set_status(str(exc), "orange")
+            return
+        data.update(proof=True, cut_engine=self.cut_engine.currentData(), studio=self.studio_edges.isChecked())
+        path = self.session.paths[0]
+        identity = self.session.local_identity
+        self._generation += 1
+        gen = self._generation
+        self._preview_timer.stop()
+        self._queued_preview = self._want_editor = False
+        self._running = True
+        _CANCEL_RUN.clear()
+        self._set_run_button("DỪNG DỰNG THỬ", "#c0392b", True)
+        self.set_status("Đang dựng ở kích thước xuất…", "blue")
+
+        def work():
+            from photomaster.core.image_source import file_identity
+
+            result, error = None, ""
+            try:
+                if file_identity(path) != identity:
+                    raise ValueError("Ảnh nguồn đã đổi. Hãy mở lại ảnh.")
+                full, _ = self.renderer.process(path, data, color, _stop_requested)
+                # thumbnail() mutates its input, so keep the full output intact for F2.
+                result = full
+                if max(full.size) > 1800:
+                    factor = 1800 / max(full.size)
+                    result = full.resize(tuple(max(1, round(v * factor)) for v in full.size),
+                                         Image.Resampling.LANCZOS)
+                if file_identity(path) != identity:
+                    raise ValueError("Ảnh nguồn đã đổi. Hãy mở lại ảnh.")
+                result = np.asarray(result)
+            except InterruptedError:
+                result = None
+            except Exception as exc:
+                result, error = None, str(exc)
+            finally:
+                self.after(0, self._finish_proof, gen, data.get("_candidate"), result, error)
+
+        try:
+            threading.Thread(target=work, daemon=True).start()
+        except RuntimeError as exc:
+            self._finish_proof(gen, None, None, str(exc))
+
+    def _finish_proof(self, gen, candidate, result, error):
+        cancelled = _stop_requested() or gen != self._generation
+        self.reset_button()
+        _CANCEL_RUN.clear()
+        if self._is_closing:
+            return
+        if cancelled or result is None:
+            self.set_status(error or "Đã dừng dựng thử.", "red" if error else "orange")
+            return
+        if candidate is not None:
+            self.renderer.proof = candidate
+        h, w, _ = result.shape
+        self.canvas.current = QPixmap.fromImage(
+            QImage(result.data, w, h, w * 3, QImage.Format_RGB888).copy()
+        )
+        self.canvas.update()
+        self.ps_render.setText("Đang xem ↻")
+        self.set_status("Đã dựng thử · F2 dùng lại khi ảnh và thiết lập còn khớp.", "green")
 
     def _request_stop(self):
         _CANCEL_RUN.set()

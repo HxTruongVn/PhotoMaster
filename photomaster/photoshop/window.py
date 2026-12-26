@@ -85,17 +85,17 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
 
     def _proof_timeout(self, token):
         if token is self._job_token and self._running and not token.is_set():
-            _log_error("Xem bằng PS", "Hết thời gian chờ dựng ảnh")
+            _log_error("Dựng thử", "Hết thời gian chờ dựng ảnh")
             self._request_stop()
             self.set_status("Hết thời gian xem trước · Đang hủy yêu cầu.", "orange")
 
     def _proof_error(self, reason):
         self.reset_button()
         self.session.proof_cache = None
-        self.ps_render.setText("Xem bằng PS")
+        self.ps_render.setText("Dựng thử")
         self.preview_kind.setText("Chưa dựng được bản PS · Giữ ảnh đang xem")
         self.preview_kind.setToolTip(reason)
-        self.set_status("Xem bằng PS · " + reason[:165], "red")
+        self.set_status("Dựng thử · " + reason[:165], "red")
         self.status.setToolTip(reason)
 
     def _resume_proof(self):
@@ -253,7 +253,7 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
         self.set_status("Photoshop đang dựng bản xem trước…", "blue")
         self._launch_job(data)
 
-    def _show_ps_render(self, data, image, engine):
+    def _show_ps_render(self, data, image, engine, patch=None):
         self.reset_button()
         try:
             current = self._read_controls()
@@ -268,7 +268,8 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
             return
         self._cancel_quick()
         self.preview_kind.setToolTip("")
-        self.preview_kind.setText("Photoshop · " + engine)
+        self.session.caf_patch = patch
+        self.preview_kind.setText("Photoshop · " + engine + (" · Đã bù CAF" if patch else ""))
         self.canvas.current = QPixmap.fromImage(image)
         self.canvas.update()
         self.ps_render.setText("Đang xem PS ↻")
@@ -297,7 +298,7 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
             image = QImage(
                 rgb.tobytes(), rgb.width, rgb.height, 3 * rgb.width, QImage.Format_RGB888
             ).copy()
-            self.after(0, self._show_ps_render, data, image, result.engine)
+            self.after(0, self._show_ps_render, data, image, result.engine, result.caf_patch)
         elif result.backup:
             self.after(0, self.update_backup_ui, data["source_name"], result.backup)
         if data.get("_regions"):
@@ -411,7 +412,7 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
         except Exception as exc:
             if data.get("preview") and not _stop_requested():
                 _log_error(
-                    "Xem bằng PS",
+                    "Dựng thử",
                     f"CAF={data.get('caf')} cut={data.get('chk_cut')} · {traceback.format_exc()}",
                 )
             if not PhotoshopBridge.is_connected() or isinstance(exc, ConnectionError):

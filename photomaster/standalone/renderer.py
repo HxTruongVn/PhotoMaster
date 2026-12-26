@@ -25,6 +25,18 @@ class StandaloneRenderer:
         self.cache = None
         self._prepared = None
         self.draft_mask = None
+        self.proof = None
+
+    def proof_key(self, key, params, color, data):
+        # Source cache entry owns the landmarks. Edits are replaced on apply/undo.
+        return (
+            key, params, color, data.get("repair", True), data.get("caf", False),
+            dict(data.get("caf_options") or {}), data.get("target_dpi"),
+        )
+
+    def dependencies(self):
+        s = self.session
+        return self.cache, s.mask_edit, s.automatic, s.layer_stack, s.analysis
 
     def process(self, path, data, color, stop):
         with self.lock:
@@ -47,7 +59,7 @@ class StandaloneRenderer:
                     stamp = None
                 key = (*key, stamp)
             if not self.cache or self.cache[0] != key:
-                self.cache = None
+                self.cache = self.proof = None
                 self._prepared = None
                 entry = self.session.sources.local(file)
                 if identity != entry.identity:
@@ -72,6 +84,17 @@ class StandaloneRenderer:
             if data["auto_level"] and not data["manual_rot_override"]:
                 params["final_rot_deg"] = -auto_rotation(lm)
             batch = data.get("_regions")
+            single = not (batch or data.get("folder_mode") or data.get("preview"))
+            if single:
+                signature = self.proof_key(key, params, color, data)
+                cached = self.proof
+                if cached and cached[0] == signature and all(
+                    old is current for old, current in zip(cached[1], self.dependencies())
+                ):
+                    return cached[2], cached[3]
+                self.proof = None
+            elif not data.get("preview"):
+                self.proof = None
             auto = None
             if batch:
                 small = np.asarray(src.resize(preview_size, Image.Resampling.LANCZOS))
@@ -110,7 +133,11 @@ class StandaloneRenderer:
                             mask.resize(preview_size, Image.Resampling.BILINEAR),
                         )
                     )
-                return portrait(src, preview_size, lm, params, crop, data, stop, alpha), alpha
+                out = portrait(src, preview_size, lm, params, crop, data, stop, alpha)
+                if single and data.get("proof"):
+                    segmentation.checkpoint(stop)
+                    data["_candidate"] = (signature, self.dependencies(), out, alpha)
+                return out, alpha
 
             if mask is None:
                 return finish()

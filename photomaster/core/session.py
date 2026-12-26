@@ -22,6 +22,7 @@ class EditSession:
     document_id: int = 0
     document_state: int | None = None
     proof_cache: tuple | None = None
+    caf_patch: tuple | None = None
     history: list = field(default_factory=list)
     future: list = field(default_factory=list)
 

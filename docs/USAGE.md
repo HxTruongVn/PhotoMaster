@@ -4,17 +4,17 @@
 
 Cập nhật cả ứng dụng và PhotoMaster Bridge qua Setup. Khởi động lại Photoshop một lần để nạp Bridge mới. Đóng Photo Master sẽ giữ Photoshop mở. Mở lại PhotoMaster_Photoshop.pyw hoặc dùng nút Mở Photo Master khi Bridge đã báo ngắt. Khi đã kết nối, nút này chạy F2. Bridge kiểm tra đường truyền mỗi 5 giây khi rảnh, không đọc tài liệu Photoshop. Khi mất kết nối, Bridge thử lại tự động. Nếu cần, bấm Kết nối lại trên bảng Bridge.
 
-## XEM BẰNG PS 4.3.4
+## DỰNG THỬ TRONG PHOTOSHOP
 
-Khi cần nạp tài liệu đang mở, nút Xem bằng PS tiếp tục dựng sau khi nạp thành công. Nếu Photoshop báo lỗi dựng, xem thông báo dưới cửa sổ và di chuột lên đó để đọc chi tiết. Nhật ký tại %LOCALAPPDATA%\PhotoMaster\logs\photomaster_errors.log. Thời gian chờ dựng bản xem PS được giới hạn ở 45 giây sau khi nạp nguồn. Nút Dừng vẫn dùng được. F2 giữ thời gian chờ cũ. Bridge 4.3.3 và 4.3.4 dùng chung giao thức 8.
+Khi cần nạp tài liệu đang mở, nút Dựng thử tiếp tục dựng sau khi nạp thành công. Nếu Photoshop báo lỗi dựng, xem thông báo dưới cửa sổ và di chuột lên đó để đọc chi tiết. Nhật ký tại %LOCALAPPDATA%\PhotoMaster\logs\photomaster_errors.log. Thời gian chờ dựng bản xem PS được giới hạn ở 45 giây sau khi nạp nguồn. Nút Dừng vẫn dùng được. F2 giữ thời gian chờ cũ. Bridge 4.3.3 và 4.3.4 dùng chung giao thức 8.
 
 ## SỬA LỖI DỪNG VÀ ĐÓNG CỬA SỔ 4.3.2
 
-Khi mất kết nối trong lúc xuất hoặc xem bằng PS, ứng dụng hủy yêu cầu và mở lại các điều khiển. Sau khi bấm Dừng, nếu tác vụ chưa kết thúc sau 1,5 giây thì có thể chỉnh giao diện hoặc đóng app. Chờ tác vụ cũ kết thúc trước khi xuất hoặc xem bằng PS tiếp. Lệnh đóng cửa sổ tự hoàn tất sau khoảng chờ, không cần bấm nhiều lần. Hãy kiểm tra thư mục đầu ra trước khi xuất lại vì Photoshop có thể đã kịp lưu ảnh. Cập nhật cả Bridge để lệnh hủy chỉ áp dụng cho đúng yêu cầu.
+Khi mất kết nối trong lúc xuất hoặc dựng thử, ứng dụng hủy yêu cầu và mở lại các điều khiển. Sau khi bấm Dừng, nếu tác vụ chưa kết thúc sau 1,5 giây thì có thể chỉnh giao diện hoặc đóng app. Chờ tác vụ cũ kết thúc trước khi xuất hoặc dựng thử tiếp. Lệnh đóng cửa sổ tự hoàn tất sau khoảng chờ, không cần bấm nhiều lần. Hãy kiểm tra thư mục đầu ra trước khi xuất lại vì Photoshop có thể đã kịp lưu ảnh. Cập nhật cả Bridge để lệnh hủy chỉ áp dụng cho đúng yêu cầu.
 
 ## EXTRACT CAF 4.3.3
 
-Bật Tự bù mép CAF rồi chỉnh khung như thường. Bản xem nhanh dùng màu pixel gần nhất ở biên ảnh, không chạy mô hình bù. F2 và Xem bằng Photoshop dùng bộ xử lý đã chọn. Khi thay nền, chỉ nối phần chủ thể có mask từ 50% trở lên ngay sát mép bị cắt. Phần còn lại giữ màu nền. Đây là ước lượng theo biên, không xác định được hình dáng thật ngoài ảnh. Nếu ảnh không thiếu hoặc chỉ thiếu nền đã thay, bỏ qua bước sinh.
+Bật Tự bù mép CAF rồi chỉnh khung như thường. Khi chỉnh khung, màu cam đánh dấu vùng thiếu. Nhấn Ctrl+P để dựng thử hoặc F2 để xuất ngay. Với ảnh đơn chưa thay đổi, F2 dùng lại ảnh đủ độ phân giải ở bản độc lập hoặc phần CAF ở bản Photoshop. Cập nhật Bridge để dùng lại phần bù do Photoshop tạo. Màu cam không xuất hiện trên ảnh xuất. F2 và Dựng thử dùng bộ xử lý đã chọn. Khi thay nền, chỉ nối phần chủ thể có mask từ 50% trở lên ngay sát mép bị cắt. Phần còn lại giữ màu nền. Đây là ước lượng theo biên, không xác định được hình dáng thật ngoài ảnh. Nếu ảnh không thiếu hoặc chỉ thiếu nền đã thay, bỏ qua bước sinh.
 
 - Khi dùng Photoshop, cập nhật PhotoMaster Bridge lên 4.3.5 (giao thức 8) và bật sRGB. Đóng Photoshop trước khi cập nhật.
 - Chọn bộ xử lý ngay cạnh Tự bù mép CAF. Telea chạy nhanh trên CPU, nên thử trước với mép nhỏ. PatchMatch là bản xấp xỉ để thử với hoa văn lặp. Big-LaMa dùng ONNX 512 × 512, có thể chậm và mất chi tiết nhỏ. Với Photoshop có thêm Content-Aware Fill trên bản sao tài liệu.
@@ -27,7 +27,7 @@ Bật Tự bù mép CAF rồi chỉnh khung như thường. Bản xem nhanh dùn
 
 - Bản độc lập → Mô hình → Tự động · Phối hợp. Tải MODNet nếu cần. Vùng áo chỉ được bù khi có vùng người đủ tin cậy ở cả hai mask. Giữ MediaPipe trên máy yếu. Không thay đổi mô hình đã chọn khi nâng cấp.
 - Tinh chỉnh viền giúp giảm ám màu khi phông hai bên tương đối đồng nhất. Không sửa mask vẽ tay. Khi Căn đỉnh tóc bật, bỏ qua vệt mảnh nối với tóc. Nếu ảnh có mũ hoặc che mặt, kiểm tra lại bằng mắt.
-- Di chuột lên dòng gợi ý dưới nhóm Chân dung để xem số đo sau một lần chỉnh tự động trên ảnh đơn. Mức 0% có thể do ảnh nằm trong khoảng mục tiêu. Kiểm tra bản xem bằng PS trước khi in.
+- Di chuột lên dòng gợi ý dưới nhóm Chân dung để xem số đo sau một lần chỉnh tự động trên ảnh đơn. Mức 0% có thể do ảnh nằm trong khoảng mục tiêu. Kiểm tra bản dựng thử trước khi in.
 - Thử CPU trên hai ảnh cắt từ màn hình có áo xanh và áo xám. Mỗi mô hình chạy hai lượt, đo lượt hai. MediaPipe 34/51 ms, MODNet 308/275 ms, phối hợp 342/282 ms, IS-Net 1679/1578 ms. Số đo chỉ dành cho bước tách nền trên hai khung nhỏ. Không có mask chuẩn để kết luận độ chính xác tổng quát.
 
 ## CỬA SỔ VÀ XUẤT ẢNH 4.3.4
@@ -66,7 +66,7 @@ Lưu JSON dạng UTF-8, dùng dấu chấm cho số thập phân. Không thêm c
 
 ## THỰC THI
 
-Bản độc lập và xem nhanh dùng ảnh RGB cục bộ. Photoshop cần Bridge 4.3.5 (giao thức 8), bật sRGB. Với các lớp mới, UXP nhận mục tiêu và mask, dùng Curves cho sáng, Hue/Saturation cho bão hòa. Làm mịn vùng dùng Gaussian Blur. UXP lấy pixel từ bản sao Photoshop và dùng lưới dịch chuyển Python để cân vai. Lớp áo PNG đã căn, vùng sao chép và lớp pixel cũ không có thông số vẫn chuyển RGB kèm mask. Khi lưu PSD có lớp, mở Smart Object PM · Chân dung để chỉnh các lớp bên trong. Kiểm tra bằng Xem bằng PS trước khi xuất. Kết quả có thể khác xem nhanh, nhất là bão hòa và viền tóc.
+Bản độc lập và xem nhanh dùng ảnh RGB cục bộ. Photoshop cần Bridge 4.3.5 (giao thức 8), bật sRGB. Với các lớp mới, UXP nhận mục tiêu và mask, dùng Curves cho sáng, Hue/Saturation cho bão hòa. Làm mịn vùng dùng Gaussian Blur. UXP lấy pixel từ bản sao Photoshop và dùng lưới dịch chuyển Python để cân vai. Lớp áo PNG đã căn, vùng sao chép và lớp pixel cũ không có thông số vẫn chuyển RGB kèm mask. Khi lưu PSD có lớp, mở Smart Object PM · Chân dung để chỉnh các lớp bên trong. Bấm Dựng thử trước khi xuất. Kết quả có thể khác xem nhanh, nhất là bão hòa và viền tóc.
 
 ## CÀI VÀ CẬP NHẬT BRIDGE 4.3.5
 
@@ -312,7 +312,7 @@ Dùng Bridge 4.3.5 để nhập vùng chọn từ PS. Không chạy đồng th�
   cho biết đang xem nhanh hay đang xem kết quả do Photoshop dựng.
 - Đổi màu, dịch khung, xoay và chỉnh sáng dùng lại mặt nạ. Khi có mặt nạ đã
   sửa bằng cọ hoặc mặt nạ từ bản PS phù hợp, xem nhanh ưu tiên mặt nạ đó.
-- Bấm Xem bằng PS để kiểm tra viền, màu và hiệu ứng trước khi in.
+- Bấm Dựng thử để kiểm tra viền, màu và hiệu ứng trước khi in.
   Khi đổi thông số, app quay về xem nhanh. F2 luôn dùng quy trình xuất Photoshop.
   Mặt nạ xem nhanh không được ghi vào tài liệu hoặc chuyển thẳng sang bước xuất.
 - Bản xem nhanh không mô phỏng ICC, nét mắt hay lấp mép Content-Aware.
@@ -350,7 +350,7 @@ Kiểm tra kích thước in và viền tóc trước khi dùng cho cả lô.
 ## CHẾ ĐỘ PHOTOSHOP
 Dùng WebSocket 127.0.0.1 cổng 8765. Đổi thư mục xuất bằng nút Lưu vào.
 1. Mở ảnh trong PS rồi bấm vào khung xem trước của Photo Master hoặc nhấn Mở ảnh trong app.
-2. Chỉnh nền, tỉ lệ mặt và vị trí. Nhấn Xem bằng PS ở dưới khung.
+2. Chỉnh nền, tỉ lệ mặt và vị trí. Nhấn Dựng thử ở dưới khung.
    Kiểm tra viền tóc, tai, hai vai. Giữ So sánh để xem ảnh đầu vào.
    Đổi thông số sẽ trở về khung tạm. Nhấn xem trước lại để thấy kết quả PS.
 3. F2 xuất JPEG chất lượng 12 kèm hồ sơ màu nếu tài liệu có hồ sơ. Nơi lưu là
@@ -396,7 +396,8 @@ Rê chuột lên nút để đọc gợi ý ở thanh trạng thái. Rời nút 
 | Phím | Thao tác |
 |---|---|
 | Ctrl+O | Mở ảnh |
-| Ctrl+Shift+O / Ctrl+P | Lấy từ PS / Xem bằng PS, chỉ trong chế độ Photoshop |
+| Ctrl+Shift+O | Lấy từ PS trong chế độ Photoshop |
+| Ctrl+P | Dựng thử trong cả hai chế độ |
 | Ctrl+S / Ctrl+L | Lưu / khôi phục phiên .pmproj trên đúng ảnh gốc, tắt Hàng loạt trước |
 | Ctrl+I | Thông tin ảnh nguồn |
 | Ctrl+Z / Ctrl+Y hoặc Ctrl+Shift+Z | Hoàn tác / làm lại |

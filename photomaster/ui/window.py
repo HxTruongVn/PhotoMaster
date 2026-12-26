@@ -443,8 +443,8 @@ class StudioWindow(EditMixin, QWidget):
             return
         if not self.local:
             if self.ps_render.text().startswith("Đang xem"):
-                self.set_status("Xem nhanh · Nhấn Xem bằng PS để kiểm tra trước khi xuất.", "blue")
-            self.ps_render.setText("Xem bằng PS")
+                self.set_status("Xem nhanh · Nhấn Dựng thử để kiểm tra trước khi xuất.", "blue")
+            self.ps_render.setText("Dựng thử")
         p = self._compute_final_crop_params()
         info = render_crop_box_preview(
             self.session.preview,

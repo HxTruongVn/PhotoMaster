@@ -87,6 +87,23 @@ module.exports=function createPipeline(addLog) {
       await play([{_obj:"fill",using:{_enum:"fillContents",_value:"contentAware"},
         opacity:{_unit:"percentUnit",_value:100},mode:{_enum:"blendMode",_value:"normal"},colorAdaptation:true}]);
       await doc.selection.deselect();
+      if (c.previewPath && c.cafCachePath) {
+        // Cache before applying the mask. Replaying the flattened preview would feather twice.
+        check();
+        try {
+          const patch=await readArea(doc,{left:0,top:0,right:doc.width,bottom:doc.height},layer.id);
+          try {
+            const raw=await patch.getData({chunky:true});
+            if (raw.byteLength!==doc.width*doc.height*3) throw Error("Sai kích thước lớp CAF");
+            const buf=raw.byteLength===raw.buffer.byteLength ? raw.buffer :
+              raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
+            await (await createWritableFile(c.cafCachePath)).write(buf,{format:binary});
+          } finally { patch.dispose(); }
+        } catch (err) {
+          check();
+          addLog("Không giữ được lớp CAF cho F2: "+err.message,"warn");
+        }
+      }
     } else {
       await pixels(c.cafPatch,doc,3,write);
     }

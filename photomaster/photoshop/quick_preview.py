@@ -50,7 +50,7 @@ class QuickPreviewMixin:
                 alpha,
             )
             if result is not frame:
-                self.preview_kind.setText(self.preview_kind.text() + " · CAF nháp")
+                self.preview_kind.setText(self.preview_kind.text() + " · Cam = vùng cần bù")
             return result
 
         if not self.chk_cut.isChecked() or not self.session.document_id:
@@ -114,7 +114,7 @@ class QuickPreviewMixin:
             self._cancel_quick()
             _, alpha, _, error, corrected = self._quick_ready
             if error:
-                self.preview_kind.setText("Chưa tách được · Thử xem bằng PS")
+                self.preview_kind.setText("Chưa tách được · Bấm Dựng thử")
                 self.preview_kind.setToolTip(error)
                 return crop
             self.preview_kind.setToolTip("")

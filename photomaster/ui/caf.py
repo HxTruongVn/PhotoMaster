@@ -59,7 +59,7 @@ def attach(w, right):
         if key != "photoshop" or not w.local:
             w.caf_engine.addItem(name, key)
     w.caf_engine.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-    w.caf_engine.setToolTip("Bộ xử lý khi xuất F2 hoặc Xem bằng PS")
+    w.caf_engine.setToolTip("Bộ xử lý khi xuất F2 hoặc Dựng thử")
     row(right, w.caf_enabled, w.caf_engine).setStretch(1, 1)
     panel = QWidget()
     line = QHBoxLayout(panel)
@@ -105,3 +105,6 @@ def attach(w, right):
         signal.connect(sync)
     restore(w, None)
     sync()
+    for signal in (w.caf_engine.currentIndexChanged, w.caf_overlap.valueChanged,
+                   w.caf_feather.valueChanged):
+        signal.connect(lambda *_: w._on_tune_preview_changed())

@@ -442,8 +442,7 @@ def build(w, local, specs, themes, group):
         left.addWidget(w.preview_kind)
     w.canvas = Canvas(w)
     left.addWidget(w.canvas, 1)
-    if not local:
-        w.ps_render = button("Xem bằng PS", call=w._ps_preview)
+    w.ps_render = button("Dựng thử", call=w._render_proof if local else w._ps_preview)
     w.compare_btn = button("So sánh", "compare", tip="Giữ để xem ảnh gốc")
     w.compare_btn.pressed.connect(lambda: w.compare(True))
     w.compare_btn.released.connect(lambda: w.compare(False))
@@ -452,8 +451,7 @@ def build(w, local, specs, themes, group):
     w.zoom_in = button("", "plus", lambda: w.canvas.adjust(0.25), "Phóng ảnh")
     w.fit = button("", "fit", lambda: w.canvas.adjust(0), "Vừa khung")
     items = [w.undo_btn, w.redo_btn, w.compare_btn, w.zoom_out, w.percent, w.zoom_in, w.fit]
-    if not local:
-        items.append(w.ps_render)
+    items.append(w.ps_render)
     for item in items:
         if isinstance(item, QPushButton):
             item.setObjectName("viewControl")
@@ -520,7 +518,7 @@ def build(w, local, specs, themes, group):
 
     w.caf_enabled = QCheckBox("Tự bù mép CAF")
     w.caf_enabled.setToolTip(
-        "Tự bù khi khung vượt ảnh. Xem nhanh bằng màu mép, F2 dùng bộ xử lý đã chọn."
+        "Tự bù khi khung vượt ảnh. Màu cam đánh dấu vùng thiếu. Nhấn Ctrl+P để dựng thử."
     )
     w.caf_enabled.toggled.connect(w._on_tune_preview_changed)
     w.frame_bg_row = group(["Trắng", "Xanh", "Tùy chỉnh"])

@@ -32,6 +32,7 @@ class PhotoshopResult:
     backup: str = ""
     preview: Image.Image | None = None
     editor: tuple | None = None
+    caf_patch: tuple | None = None
 
 
 class PhotoshopRenderer:
@@ -248,10 +249,14 @@ class PhotoshopRenderer:
                     reopen=not preview and not multi and data["chk_reopen"],
                     keep=not preview and not multi and not data["chk_reopen"],
                 )
+                candidate = None
                 if cfg["caf"]:
                     from photomaster.caf.photoshop import prepare as prepare_caf
 
-                    prepare_caf(ps, cfg, data, tmp, _stop_requested)
+                    candidate = prepare_caf(
+                        ps, cfg, data, tmp, _stop_requested,
+                        cached=None if multi or preview else self.session.caf_patch,
+                    )
                     if source and (
                         source.stat().st_mtime_ns != stamp.st_mtime_ns
                         or source.stat().st_size != stamp.st_size
@@ -271,7 +276,15 @@ class PhotoshopRenderer:
                         im.thumbnail((1800, 1800), Image.Resampling.LANCZOS)
                         rgb = im.convert("RGB")
 
-                    return PhotoshopResult(engine, preview=rgb)
+                    patch = None
+                    if candidate and not _stop_requested():
+                        signature, path = candidate
+                        # Older Bridges still return a valid PNG without the optional patch.
+                        if path.is_file() and path.stat().st_size == w * h * 3:
+                            patch = (signature, path.read_bytes())
+                        elif cfg.get("cafCachePath"):
+                            engine += " · F2 sẽ dựng lại CAF"
+                    return PhotoshopResult(engine, preview=rgb, caf_patch=patch)
                 if not result:
                     raise RuntimeError("Photoshop không trả về đường dẫn JPEG.")
                 from photomaster.core.delivery import additional

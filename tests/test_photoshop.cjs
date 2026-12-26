@@ -106,10 +106,14 @@ async function run(extra,ok=true){
  assert(logs.includes("gaussianBlur"));
  console.log("PASS native curve, saturation, mask fallback, invalid intent, warp and blur");
  ps.imaging.putSelection=async o=>{work.selection.bounds={left:0,top:0}};
+ let cachedBytes;
+ folder.createFile=async name=>({name,nativePath:name,write:async buf=>{cachedBytes=buf.byteLength}});
  const caf={maskPath:"",sharp:false,contrast:0,previewPath:"C:/caf.png",spec:{w:3,h:4}};
  for(const maskPath of ["","C:/mask.raw"]){
    const before=logs.filter(x=>x==="fill").length;
-   await run({...caf,maskPath,cafSelection:"C:/mask.alpha",cafBlend:"C:/mask.alpha"});
+   cachedBytes=0;
+   await run({...caf,maskPath,cafSelection:"C:/mask.alpha",cafBlend:"C:/mask.alpha",cafCachePath:"C:/saved.rgb"});
+   assert.equal(cachedBytes,36);
    assert.equal(logs.filter(x=>x==="fill").length,before+1);
    assert(work.layers.some(l=>l.name==="PM · CAF"));
    assert.equal(files.at(-1),"caf.png");

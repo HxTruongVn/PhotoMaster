@@ -87,6 +87,8 @@ def execute(self, job, items, c, **kw):
             if _stop_requested():
                 raise InterruptedError
             time.sleep(0.01)
+    if c.get("cafCachePath"):
+        Path(c["cafCachePath"]).write_bytes(bytes(c["spec"]["w"] * c["spec"]["h"] * 3))
     Image.new("RGB", (c["spec"]["w"], c["spec"]["h"]), "gold").save(c["previewPath"])
     return ""
 
@@ -120,6 +122,31 @@ for cut, caf in [(False, False), (False, True), (True, False), (True, True)]:
     click()
     assert w.ps_render.text().startswith("Đang xem") and not errors
 print("PASS PS preview with/without CAF and cutout")
+from contextlib import nullcontext
+from unittest.mock import patch
+
+w.chk_cut.setChecked(False)
+w.caf_enabled.setChecked(True)
+w.sld_dist.setValue(10)
+w.sld_move_x.setValue(20)
+click()
+assert w.session.caf_patch is not None, w.status.text()
+dest = Path(test_profile.name) / "dest.jpg"
+
+
+class Export:
+    def run_pipeline(self, job, items, c, **kw):
+        assert c.get("cafPatch") and c.get("cafBlend") and not c.get("cafSelection")
+        assert Path(c["cafPatch"]).read_bytes() == w.session.caf_patch[1]
+        return str(dest)
+
+
+with patch("photomaster.photoshop.renderer.output_path", return_value=nullcontext(dest)):
+    data = dict(w._read_controls(), expected_id=5, history=3)
+    result = w.renderer.process(Export(), data)
+    if result.backup:
+        Path(result.backup).unlink(missing_ok=True)
+print("PASS PS proof to export reuses CAF pixels")
 w._finish_ps_view.__globals__["extract_preview_landmarks"] = renderer.extract_preview_landmarks
 w.session.preview = None
 w.session.document_id = 0

@@ -93,7 +93,51 @@ with (
             )
             w._quick_ready = (token, alpha, mat, "", None)
             out = w._quick_composite(source, crop, p)
-        assert out.getpixel((0, 60)) == (255, 0, 0)
+        assert out.getpixel((0, 60)) == (255, 189, 147)
         assert out.getpixel((0, 20)) != (255, 0, 0)
+        assert w.ps_render.text() == "Dựng thử"
+        if w.local:
+            import time
+            from PySide6.QtTest import QTest
+            from PySide6.QtGui import QKeySequence
+
+            def wait():
+                end = time.monotonic() + 8
+                while w._running and time.monotonic() < end:
+                    app.processEvents()
+                    time.sleep(.01)
+                assert not w._running, w.status.text()
+
+            w.chk_cut.setChecked(False)
+            w.combo.setCurrentText("13x18")
+            w.sld_dist.setValue(15)
+            w.sld_move_x.setValue(15)
+            file = Path(tmp) / "portrait.png"
+            source.save(file)
+            w.session.local_identity = w.session.sources.local(file).identity
+            w.session.paths = [str(file)]
+            w.session.preview = np.asarray(source)
+            w.session.landmarks.update(chin_y=80)
+            with patch("photomaster.caf.core.fill", side_effect=lambda im,*a: im) as fill:
+                w.activateWindow()
+                app.processEvents()
+                QTest.keySequence(w, QKeySequence("Ctrl+P"))
+                wait()
+                assert w.renderer.proof is not None, w.status.text()
+                assert w.renderer.proof[2].size == (1500, 2126)
+                assert w.canvas.current.height() == 1800
+                assert fill.call_count == 1
+                w.chk_reopen.setChecked(False)
+                w.preferences.set_folder(tmp)
+                w._on_f2_pressed()
+                wait()
+                assert fill.call_count == 1, w.status.text()
+                output = next(Path(tmp).rglob("*.jpg"))
+                with Image.open(output) as image:
+                    assert image.size == (1500, 2126)
+                w.sld_move_x.setValue(12)
+                w._on_f2_pressed()
+                wait()
+                assert fill.call_count == 2
         w.close()
     print("PASS inline CAF, engines, F2, preview, overlap and profile")

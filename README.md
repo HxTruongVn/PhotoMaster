@@ -43,7 +43,7 @@ node tests/test_tabs.cjs
 node tests/test_photoshop.cjs
 ```
 
-Kiểm tra thêm trên Windows với Photoshop thật khi sửa Bridge. Thử mở ảnh, xem bằng PS, xuất F2, hủy tác vụ và mở lại Photo Master trong khi Photoshop vẫn chạy.
+Kiểm tra thêm trên Windows với Photoshop thật khi sửa Bridge. Thử mở ảnh, dựng thử, xuất F2, hủy tác vụ và mở lại Photo Master trong khi Photoshop vẫn chạy.
 
 Xem [hướng dẫn sử dụng](docs/USAGE.md) và [hướng dẫn đóng gói](docs/BUILD.md).
 

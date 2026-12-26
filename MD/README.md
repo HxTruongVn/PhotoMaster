@@ -17,7 +17,7 @@ Photo Master căn ảnh chân dung theo mắt, chỉnh vùng, thay nền và xu�
 | Tệp chạy | `PhotoMaster_Standalone.pyw` | `PhotoMaster_Photoshop.pyw` |
 | Ảnh nguồn | Mở tệp trong ứng dụng | Lấy tài liệu đang mở hoặc mở tệp qua Photoshop |
 | Tách nền | MediaPipe và các mô hình tùy chọn | Select Subject, có MediaPipe dự phòng |
-| Kiểm tra trước khi lưu | Xem tại máy, giữ So sánh để xem gốc | Xem nhanh tại máy, bấm **Xem bằng PS** để kiểm tra bản dựng |
+| Kiểm tra trước khi lưu | Dựng thử tại máy, giữ So sánh để xem gốc | Xem nhanh tại máy, bấm **Dựng thử** để kiểm tra bản dựng |
 | Đầu ra chính | JPEG có hậu tố T | JPEG, có thể lưu thêm PSD có lớp |
 
 ## Cài lần đầu và cập nhật
@@ -40,7 +40,7 @@ Kéo vạch phân cách để đổi độ rộng bảng. Nhấn tên nhóm đ�
 | Màu sắc và ánh sáng | Độ sáng, tương phản, sáng da, màu da và sáng tóc |
 | Chỉnh sửa vùng | Trang phục, chỉnh lớp và nhập vùng chọn khi dùng Photoshop |
 
-Tích ô cạnh Cân vai, Sáng da, Màu da hoặc Sáng tóc để tính tự động. Kéo thanh hoặc nhập số để chỉnh tay từng mục. Nhấp đúp thanh trượt để về mặc định. Nút đặt lại ở Căn chỉnh và Màu sắc chỉ tác động đến nhóm tương ứng. Các lệnh So sánh, thu phóng, vừa khung và Xem bằng PS nằm dưới ảnh.
+Tích ô cạnh Cân vai, Sáng da, Màu da hoặc Sáng tóc để tính tự động. Kéo thanh hoặc nhập số để chỉnh tay từng mục. Nhấp đúp thanh trượt để về mặc định. Nút đặt lại ở Căn chỉnh và Màu sắc chỉ tác động đến nhóm tương ứng. Các lệnh So sánh, thu phóng, vừa khung và Dựng thử nằm dưới ảnh.
 
 ## Thanh công cụ và phím tắt
 
@@ -51,7 +51,8 @@ Rê chuột lên nút để đọc gợi ý ở thanh trạng thái. Rời nút 
 | Phím | Thao tác |
 |---|---|
 | Ctrl+O | Mở ảnh |
-| Ctrl+Shift+O / Ctrl+P | Lấy từ PS / Xem bằng PS, chỉ trong chế độ Photoshop |
+| Ctrl+Shift+O | Lấy từ PS trong chế độ Photoshop |
+| Ctrl+P | Dựng thử trong cả hai chế độ |
 | Ctrl+S / Ctrl+L | Lưu / khôi phục phiên .pmproj trên đúng ảnh gốc, tắt Hàng loạt trước |
 | Ctrl+I | Thông tin ảnh nguồn |
 | Ctrl+Z / Ctrl+Y hoặc Ctrl+Shift+Z | Hoàn tác / làm lại |
@@ -68,7 +69,7 @@ Rê chuột lên nút để đọc gợi ý ở thanh trạng thái. Rời nút 
 1. Chọn ảnh có một khuôn mặt. Đặt khổ, DPI và **In đúng mm** nếu cần quy đổi kích thước vật lý. Ví dụ 4 × 6 cm ở 300 DPI cho khoảng 472 × 709 px.
 2. Căn mắt và đỉnh tóc. Tích từng mục chân dung để tính tự động, kéo thanh để chỉnh tay. Dùng **Sửa vùng chọn** khi tóc, tai hoặc áo bị mất.
 3. Bật **Tự bù mép CAF** nếu khung vượt ảnh. Overlap 1% trên cạnh ngắn 1.200 px cho phép lấn 12 px. Feather 0% giới hạn phần ghép ở vùng thiếu trước khi nén JPEG. Tăng Feather nếu đường ghép lộ rõ.
-4. Kiểm tra hai vai và họa tiết áo. Xem nhanh kéo màu từ mép nên có thể xuất hiện vệt dài. Dùng **Xem bằng PS** hoặc xuất thử một ảnh để đánh giá kết quả thật.
+4. Kiểm tra hai vai và họa tiết áo. Màu cam chỉ vùng cần bù và không được in. Nhấn **Ctrl+P** để dựng thử hoặc **F2** để xuất thẳng. Khi đầu vào còn khớp, bản độc lập dùng lại ảnh đủ độ phân giải. Bản Photoshop dùng lại phần CAF và vẫn dựng các lớp. Hãy cập nhật Bridge để dùng lại phần bù do Photoshop tạo.
 5. Chọn **Lưu vào** và bấm **F2**. Cả hai chế độ dùng chung thư mục theo năm và tháng. Ví dụ `2026/thang 12/26-9h5m8.jpg` và `26-9h5m8T.jpg`. Khi trùng tên, app nối `_1`, `_2`… Giữ ảnh gốc khi lưu dự án `.pmproj`.
 
 Trước khi chạy hàng loạt, thử vài ảnh có nền, tóc và trang phục khác nhau. Mục tự động được tính theo từng ảnh. Mức chỉnh tay dùng chung cho lô. **Ứng dụng ngoài** mở công cụ đã đăng ký, không tự gửi ảnh sang công cụ đó.
@@ -78,7 +79,7 @@ Trước khi chạy hàng loạt, thử vài ảnh có nền, tóc và trang ph�
 | Hiện tượng | Kiểm tra |
 |---|---|
 | Mở lại app nhưng vẫn báo Chờ Photoshop | Kiểm tra đúng tệp chạy và đúng bản Bridge. Bấm **Kết nối lại** trên panel. Ghi nhận nếu phải khởi động lại Photoshop. |
-| Xem bằng PS không trả ảnh | Hoàn tất hoặc hủy Crop, Transform và hộp thoại đang mở. Kiểm tra tab nguồn, bấm **Lấy từ PS**, thử lại và ghi dòng trạng thái. |
+| Dựng thử không trả ảnh | Hoàn tất hoặc hủy Crop, Transform và hộp thoại đang mở. Kiểm tra tab nguồn, bấm **Lấy từ PS**, thử lại và ghi dòng trạng thái. |
 | Đang dừng kéo dài | Kiểm tra thư mục xuất trước khi chạy lại. Nếu cửa sổ vẫn bị khóa, ghi thời điểm và tác vụ cuối. Tránh đóng toàn bộ tiến trình Python. |
 | Setup không hoàn tất | Kiểm tra hộp thoại cấp quyền Windows và `setup.log`. Đóng Photoshop trước khi thay tệp Bridge. |
 
