@@ -1,6 +1,6 @@
 # Photo Master · Hướng dẫn sử dụng
 
-Photo Master căn ảnh chân dung theo mắt, chỉnh vùng, thay nền và xuất ảnh đơn hoặc cả thư mục. Mã nguồn đang dùng nằm trong [Dual_PS_Sync/PhotoMaster](../Dual_PS_Sync/PhotoMaster/). Các tệp nằm ngay bên ngoài thư mục này thuộc bản cũ.
+Photo Master căn ảnh chân dung theo mắt, chỉnh vùng, thay nền và xuất ảnh đơn hoặc cả thư mục. Chạy [Setup.cmd](../Setup.cmd) từ thư mục gốc của repo.
 
 | Muốn tìm | Mở |
 |---|---|
@@ -22,11 +22,11 @@ Photo Master căn ảnh chân dung theo mắt, chỉnh vùng, thay nền và xu�
 
 ## Cài lần đầu và cập nhật
 
-1. Trên Windows 10/11 x64, dùng GitHub Desktop lấy nhánh `main`. Mở **Show in Explorer** rồi vào `Dual_PS_Sync\\PhotoMaster`.
-2. Chạy `Setup.cmd` trong thư mục có quyền ghi. Hai chế độ dùng chung môi trường Python. Cần Internet khi thiếu thư viện hoặc mô hình. Xem [requirements.txt](../Dual_PS_Sync/PhotoMaster/requirements.txt) để kiểm tra phiên bản.
-3. Nếu dùng Photoshop, đóng Photoshop trước khi cài Bridge. Trong Setup chọn **Kết nối Photoshop**, chọn nơi cài và bấm **Cài / cập nhật**. Nếu cần nạp bản phát triển, dùng UXP Developer Tool với [manifest.json](../Dual_PS_Sync/PhotoMaster/PhotoMasterBridge/manifest.json). Chỉ nạp một bản Bridge.
+1. Trên Windows 10/11 x64, dùng GitHub Desktop lấy nhánh `main`. Chọn **Show in Explorer** để mở thư mục chứa `Setup.cmd`.
+2. Chạy `Setup.cmd` trong thư mục có quyền ghi. Hai chế độ dùng chung môi trường Python. Cần Internet khi thiếu thư viện hoặc mô hình. Xem [requirements.txt](../requirements.txt) để kiểm tra phiên bản.
+3. Nếu dùng Photoshop, đóng Photoshop trước khi cài Bridge. Trong Setup chọn **Kết nối Photoshop**, chọn nơi cài và bấm **Cài / cập nhật**. Nếu cần nạp bản phát triển, dùng UXP Developer Tool với [manifest.json](../PhotoMasterBridge/manifest.json). Chỉ nạp một bản Bridge.
 4. Mở Photoshop và chọn đúng `PhotoMaster_Photoshop.pyw` trong Bridge. Chọn lại nếu đã di chuyển thư mục. Khi Bridge báo đã kết nối, nút chính có thể kích hoạt F2.
-5. Khi cập nhật bản làm việc, đóng app và dùng **Fetch origin → Pull origin**. Nếu mã Bridge thay đổi, cập nhật cả plugin đã cài. Nếu dùng bản cài riêng, xem [hướng dẫn bảo trì](../Dual_PS_Sync/PhotoMaster/README.md).
+5. Khi cập nhật bản làm việc, đóng app và dùng **Fetch origin → Pull origin**. Nếu mã Bridge thay đổi, cập nhật cả plugin đã cài. Nếu dùng bản cài riêng, xem [hướng dẫn bảo trì](../docs/USAGE.md).
 
 ## Bảng chỉnh ảnh
 
@@ -63,4 +63,4 @@ Trước khi chạy hàng loạt, thử vài ảnh có nền, tóc và trang ph�
 
 Nhật ký xử lý nằm tại `%LOCALAPPDATA%\\PhotoMaster\\logs\\photomaster_errors.log`. Khi báo lỗi, ghi phiên bản app và Bridge, chế độ, định dạng ảnh, CAF, tách nền, thao tác và kết quả. Che tên khách hàng, đường dẫn cá nhân và dữ liệu ảnh trước khi chia sẻ công khai.
 
-[Hướng dẫn chi tiết](../Dual_PS_Sync/PhotoMaster/HUONG_DAN.txt) · [Đóng gói](../Dual_PS_Sync/PhotoMaster/docs/BUILD.md)
+[Hướng dẫn chi tiết](../docs/USAGE.md) · [Đóng gói](../docs/BUILD.md)

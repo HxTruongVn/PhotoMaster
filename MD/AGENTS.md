@@ -3,7 +3,7 @@
 ```yaml
 repo: HxTruongVn/PhotoMaster
 branch: main
-application: Dual_PS_Sync/PhotoMaster
+application: .
 documentation: MD
 languages:
   vi: [README.md, CHANGELOG.md, history.md]
@@ -17,7 +17,7 @@ Read this file explicitly when working outside MD/. A nested AGENTS.md may only 
 1. Check the current branch tip, user request and any applicable instructions. Keep unrelated edits intact.
 2. Read the relevant [task](TODO.md) and [architecture section](ARCHITECTURE.md). Use the table below to open only the affected code and tests. Read historical entries only when tracing regressions.
 3. Reproduce the reported behavior where possible. Record mode, app and Bridge versions, last action, expected result and observation. Label an untested hypothesis.
-4. Edit the active application tree. Keep source launchers working. Leave the older parent copy and packaging untouched unless the task requires them.
+4. Edit the application at the repository root. Keep both launchers working. Use build/source_files.txt for the source package. Do not nest a second copy of the application or Bridge.
 
 | Change | Start in the application tree | Relevant checks under tests/ |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ node tests/test_photoshop.cjs
 - Run relevant check_*.py scripts separately. unittest discovery targets test*.py. Report missing dependencies, skipped checks and platform limits.
 - Use disposable documents for live Photoshop tests. Verify source preservation, cancellation and reconnect where relevant. Mocked UXP tests cannot confirm real host behavior.
 - Keep customer images, logs with private paths, tokens, models and local environment files out of commits.
-- For releases, review build/source_files.txt and follow [BUILD.md](../Dual_PS_Sync/PhotoMaster/docs/BUILD.md). Generate release metadata through the build tools. Avoid editing generated hashes by hand.
+- For releases, review build/source_files.txt and follow [BUILD.md](../docs/BUILD.md). Generate release metadata through the build tools. Avoid editing generated hashes by hand.
 - Review the diff against the latest main. For authorized direct updates, use a non-force write against the expected parent. Reconcile concurrent changes before retrying. Verify the resulting files.
 
 ## Maintain the project documents

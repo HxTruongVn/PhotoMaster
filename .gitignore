@@ -16,3 +16,5 @@ dist/
 *.pt
 Thumbs.db
 .DS_Store
+PortraitRules.local.json
+*.pmproj

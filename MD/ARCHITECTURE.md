@@ -3,7 +3,7 @@
 [Guide](README.md) · [Maintenance](AGENTS.md) · [Verification](TODO.md) · [History](CHANGELOG.md)
 
 ```yaml
-source: Dual_PS_Sync/PhotoMaster
+source: .
 baseline: "4.3.5"
 bridge_protocol: 8
 platform: Windows x64
@@ -13,7 +13,7 @@ transport: "ws://127.0.0.1:8765"
 modes: [standalone, photoshop]
 ```
 
-Paths below start at the [application root](../Dual_PS_Sync/PhotoMaster/). The files directly under its parent are legacy files.
+The repository root is the application root. Both launchers, Setup.cmd and the only PhotoMasterBridge/ live here.
 
 ## Ownership and data flow
 
@@ -62,4 +62,4 @@ Both modes share the five collapsible sections in ui/layout.py. ui/window.py swi
 - ui/preferences.py uses the Qt GenericConfigLocation under PhotoMaster. standalone.json and photoshop.json keep mode preferences separate. output.json stores shared output settings. external_apps.json records optional integrations.
 - Check photomaster/paths.py before changing resource lookup. Moving the source folder can leave the installed panel pointing to an old launcher.
 - Check both photomaster/__init__.py and PhotoMasterBridge/manifest.json when comparing installed versions. The protocol number has a separate compatibility role.
-- The [build guide](../Dual_PS_Sync/PhotoMaster/docs/BUILD.md) covers distribution. Repository documentation lives outside the application package.
+- The [build guide](../docs/BUILD.md) covers distribution. MD/ stays in Git. docs/ ships with the application.

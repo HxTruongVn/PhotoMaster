@@ -4,6 +4,8 @@
 
 ## Chưa phát hành
 
+- `refactor(repo)` Đưa Setup, hai tệp chạy và Bridge 4.3.5 lên gốc, loại bản 2.2.0 khỏi cây hiện hành. Xem [hướng dẫn chuyển thư mục](../README.md) và [tài liệu ngoại tuyến](../docs/USAGE.md).
+
 - `feat(ui)` Gom công cụ vào năm nhóm có thể thu gọn, nhớ độ rộng bảng và thay menu Nâng cao bằng nút trong từng nhóm. Cho nhập mức chỉnh chân dung, nhấp đúp để đặt lại từng thanh và đặt lại khung riêng với màu.
 
 - [`3aba372`](https://github.com/HxTruongVn/PhotoMaster/commit/3aba3724929aa5323f4372f14b1311dde523821a) `docs(md)` Tập trung năm tài liệu trong `MD/` và liên kết từ trang chủ.

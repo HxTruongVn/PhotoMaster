@@ -51,3 +51,7 @@ Khi có quyết định quan trọng, thêm mục mới ở cuối với ngày h
 ## 2026-12-26 · Gom công cụ theo thao tác
 
 Trước đây người dùng bật tách nền ở bên phải rồi phải tìm cọ sửa mặt nạ trong menu dưới ảnh. Cửa sổ lớn còn kéo dài các thanh trượt đến gần nửa màn hình. Hai chế độ nay dùng chung năm nhóm thu gọn được, cho phép kéo vạch chia để ưu tiên ảnh. Các thao tác xem nằm dưới ảnh. Căn khung và chỉnh màu có nút đặt lại riêng để giữ phần việc đã hoàn tất. Mini giữ kích thước 240 × 36.
+
+## 2026-12-26 · Đưa ứng dụng lên gốc kho mã
+
+[Cây thư mục trước khi chuyển](https://github.com/HxTruongVn/PhotoMaster/tree/b544032864b923a362e489e0ff7804db36758a97) đặt ứng dụng mới bên trong bản 2.2.0. Hai Bridge 2.1.0 và 4.3.5 cùng ID khiến người dùng dễ chọn nhầm plugin. Bản 4.3.5 nay chạy tại gốc, dùng một bộ biểu tượng và một Bridge. Bản cũ vẫn tra được trong Git. Đường dẫn tệp chạy trong panel cần trỏ đến vị trí mới khi chạy trực tiếp từ repo.

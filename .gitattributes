@@ -1,7 +1,7 @@
-# Auto detect text files and perform LF normalization
-* text=auto
-
-# Preserve the source package line endings and release.json checksums on Windows.
-Dual_PS_Sync/PhotoMaster/** text eol=lf
-Dual_PS_Sync/PhotoMaster/**/*.cmd -text
-Dual_PS_Sync/PhotoMaster/**/*.iss -text
+# Preserve release.json checksums across Windows and Unix checkouts.
+* text=auto eol=lf
+*.cmd -text
+*.iss -text
+*.png binary
+*.jpg binary
+*.ico binary

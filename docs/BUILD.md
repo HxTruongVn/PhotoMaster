@@ -1,4 +1,4 @@
-# Photo Master 4.1 • phát triển và phát hành Windows x64
+# Photo Master • phát triển và phát hành Windows x64
 
 Gói này chỉ chứa mã nguồn và cấu hình build. Không có EXE, bộ cài đã biên dịch hoặc CCX. Dùng Setup.cmd hoặc hai tệp .pyw tại thư mục gốc.
 
