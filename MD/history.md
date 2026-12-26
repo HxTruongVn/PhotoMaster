@@ -80,3 +80,7 @@ Sau [lần sửa đầu](https://github.com/HxTruongVn/PhotoMaster/commit/f78fd7
 ## 2026-12-27 · Bridge R3 trên nhánh phát triển 4.3.5
 
 Việc đọc tài liệu liên tục dễ cản trở thao tác trong Photoshop. Bridge báo thay đổi, ứng dụng quyết định thời điểm lấy ảnh và chỉ lưu nguồn đủ kích thước vào bộ nhớ đệm. Để tận dụng cọ Photoshop, R3 mở bản tạm có Layer Mask và chỉ nhận lại mask sau xác nhận. Cần kiểm tra trên Windows với Photoshop thực trước khi đánh dấu hoàn tất các mục P0.
+
+## 2026-12-27 · Chọn vùng trực tiếp sau Bridge R3
+
+Việc mở thêm cửa sổ để tô vùng làm gián đoạn quá trình chỉnh ảnh. Cả hai chế độ dùng chung công cụ chọn trên ảnh và lịch sử hoàn tác cho nét, vùng bảo vệ và lớp trong Chỉnh vùng. Quét nhanh dùng màu liên thông, chọn bộ phận dùng lại phân tích chân dung. Giữ nguyên đường truyền mask với Bridge của [mốc R3](https://github.com/HxTruongVn/PhotoMaster/commit/f5c032a6baacd8761ce0df107f831d89e47ef1da).

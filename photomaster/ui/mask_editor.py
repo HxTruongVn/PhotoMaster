@@ -3,8 +3,10 @@
 import math
 
 import numpy as np
+import cv2
+from photomaster.core.selection import combine, contiguous, refine
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QShortcut
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QShortcut, QPolygonF
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -12,7 +14,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QSlider,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -29,6 +31,8 @@ class MaskCanvas(QWidget):
             raise ValueError("Ảnh và mặt nạ khác kích thước.")
         self.bg = np.array(color, dtype=np.uint16)
         self.view = np.empty_like(self.src)
+        self.effect = None
+        self.edge = None
         self.mode = 0
         self.add = True
         self.soft = 35
@@ -36,6 +40,12 @@ class MaskCanvas(QWidget):
         self.origin = QPointF()
         self.pos = None
         self.pan = None
+        self.tool = "brush"
+        self.space = False
+        self.points = []
+        self.op = "add"
+        self.intersection = None
+        self.setFocusPolicy(Qt.StrongFocus)
         self.last = None
         self.undo = []
         self.redo = []
@@ -60,7 +70,7 @@ class MaskCanvas(QWidget):
             self.view[reg] = (self.src[reg] * (255 - t) + self.bg * t + 127) // 255
         elif self.mode == 2:
             self.view[reg] = a
-        elif self.mode == 3:
+        elif self.mode in (3, 5):
             self.view[reg] = self.src[reg]
         else:
             color = self.bg
@@ -79,15 +89,49 @@ class MaskCanvas(QWidget):
     def resizeEvent(self, event):
         self.fit()
 
+    def outline(self):
+        self.edge = None
+        if self.mode != 4:
+            return
+        factor = min(1, 1200 / max(self.w, self.h))
+        size = (max(1, round(self.w * factor)), max(1, round(self.h * factor)))
+        small = cv2.resize(self.a, size, interpolation=cv2.INTER_NEAREST)
+        _, binary = cv2.threshold(small, 127, 255, cv2.THRESH_BINARY)
+        edge = cv2.subtract(binary, cv2.erode(binary, np.ones((3, 3), np.uint8), borderValue=0))
+        if edge.any():
+            rgba = np.zeros((*edge.shape, 4), np.uint8)
+            y, x = np.nonzero(edge)
+            rgba[y, x, :3] = (((x + y) // 5 % 2) * 255)[:, None]
+            rgba[:, :, 3] = edge
+            self.edge = QImage(rgba.data, *size, size[0] * 4, QImage.Format_RGBA8888).copy()
+        self.update()
+
     def paintEvent(self, event):
         p = QPainter(self)
         p.fillRect(self.rect(), QColor("#222833"))
         image = QImage(self.view.data, self.w, self.h, self.w * 3, QImage.Format_RGB888)
+        if self.effect is not None:
+            image = self.effect
         p.setRenderHint(QPainter.SmoothPixmapTransform, self.scale < 1)
         p.drawImage(
             QRectF(self.origin.x(), self.origin.y(), self.w * self.scale, self.h * self.scale), image
         )
-        if self.pos is not None and self.pan is None:
+        if self.mode == 4 and self.edge is not None and self.last is None:
+            p.drawImage(
+                QRectF(self.origin.x(), self.origin.y(), self.w * self.scale, self.h * self.scale),
+                self.edge,
+            )
+        if self.points:
+            path = QPolygonF(
+                [self.origin + QPointF(x + 0.5, y + 0.5) * self.scale for x, y in self.points]
+            )
+            if self.pos is not None:
+                path.append(self.pos)
+            p.setPen(QPen(QColor("#172435"), 3))
+            p.drawPolyline(path)
+            p.setPen(QPen(Qt.white, 1, Qt.DashLine))
+            p.drawPolyline(path)
+        if self.pos is not None and self.pan is None and self.tool in ("brush", "erase"):
             radius = self.radius()
             p.setRenderHint(QPainter.Antialiasing)
             for color, width in [("#101820", 3), ("#ffffff", 1)]:
@@ -140,11 +184,16 @@ class MaskCanvas(QWidget):
             r, b = min(self.w, math.ceil(u + radius)), min(self.h, math.ceil(v + radius))
             if x >= r or y >= b:
                 continue
-            self.remember(x, y, r, b)
+            if self.op != "intersect":
+                self.remember(x, y, r, b)
             yy, xx = np.ogrid[y:b, x:r]
             d = np.hypot(xx + 0.5 - u, yy + 0.5 - v)
             t = np.clip((radius - d) / max(0.25, radius * self.soft / 100), 0, 1)
             weight = np.rint(255 * t * t * (3 - 2 * t)).astype(np.uint8)
+            if self.op == "intersect":
+                target = self.intersection[y:b, x:r]
+                np.maximum(target, weight, out=target)
+                continue
             target = self.a[y:b, x:r]
             if self.paint_add:
                 np.maximum(target, weight, out=target)
@@ -153,14 +202,135 @@ class MaskCanvas(QWidget):
             self.compose(x, y, r, b)
         self.update()
 
+    def change_tool(self, tool):
+        self.cancel_path()
+        self.tool = tool
+        self.operation_box.setEnabled(tool not in ("brush", "erase"))
+        self.add = tool != "erase"
+        self.setFocus()
+        self.update()
+
+    def point(self, pos):
+        p = (pos - self.origin) / self.scale
+        return math.floor(p.x()), math.floor(p.y())
+
+    def operation(self, e):
+        mods = e.modifiers()
+        shift, alt = bool(mods & Qt.ShiftModifier), bool(mods & Qt.AltModifier)
+        if shift and alt:
+            return "intersect"
+        if alt:
+            return "subtract"
+        if e.button() == Qt.RightButton:
+            return "add" if self.tool == "erase" else "subtract"
+        if shift:
+            return "add"
+        if self.tool in ("brush", "erase"):
+            return "add" if self.add else "subtract"
+        return self.operation_box.currentData()
+
+    def apply_mask(self, mask, op="new"):
+        new = combine(self.a, np.asarray(mask, dtype=np.uint8), op)
+        for y in range(0, self.h, 128):
+            for x in range(0, self.w, 128):
+                sl = np.s_[y : y + 128, x : x + 128]
+                if not np.array_equal(self.a[sl], new[sl]):
+                    self.remember(x, y, x + 1, y + 1)
+                    self.a[sl] = new[sl]
+                    self.compose(x, y, x + 128, y + 128)
+        self.commit()
+
+    def cancel_path(self):
+        self.intersection = None
+        self.points = []
+        if self.tiles:
+            self.swap(self.tiles)
+            self.tiles = {}
+        self.last = None
+        self.update()
+
+    def finish_path(self):
+        points, self.points = self.points, []
+        self.update()
+        if not points:
+            return
+        if self.tool in ("quick", "wand"):
+            mask = contiguous(self.src, points, self.tolerance.value(), self.tool == "quick")
+        else:
+            if len(set(points)) < 3:
+                return
+            mask = np.zeros_like(self.a)
+            cv2.fillPoly(mask, [np.array(points, np.int32)], 255, lineType=cv2.LINE_AA)
+        self.apply_mask(mask, self.op)
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Space:
+            self.space = True
+            self.setCursor(Qt.OpenHandCursor)
+        elif e.key() == Qt.Key_Escape and (self.points or self.last is not None):
+            self.cancel_path()
+        elif e.key() in (Qt.Key_Return, Qt.Key_Enter) and self.points:
+            self.finish_path()
+        elif e.key() == Qt.Key_Backspace and self.points:
+            self.points.pop()
+            self.update()
+        else:
+            super().keyPressEvent(e)
+
+    def keyReleaseEvent(self, e):
+        if e.key() == Qt.Key_Space and not e.isAutoRepeat():
+            self.space = False
+            self.setCursor(Qt.CrossCursor)
+        else:
+            super().keyReleaseEvent(e)
+
+    def focusOutEvent(self, e):
+        self.space = False
+        self.pan = None
+        self.setCursor(Qt.CrossCursor)
+        super().focusOutEvent(e)
+
     def mousePressEvent(self, e):
+        self.setFocus()
         self.pos = e.position()
-        if e.button() == Qt.MiddleButton:
+        if e.button() == Qt.MiddleButton or self.space:
             self.pan = self.pos
             self.setCursor(Qt.ClosedHandCursor)
-        elif e.button() in (Qt.LeftButton, Qt.RightButton) and self.pan is None and self.mode != 3:
-            self.paint_add = self.add if e.button() == Qt.LeftButton else not self.add
+            return
+        if (
+            self.last is not None
+            or self.mode == 3
+            or self.pan is not None
+            or e.button() not in (Qt.LeftButton, Qt.RightButton)
+        ):
+            return
+        x, y = self.point(self.pos)
+        if not (0 <= x < self.w and 0 <= y < self.h):
+            return
+        if not self.points:
+            self.op = self.operation(e)
+        if self.tool == "body":
+            self.pick_body(x, y, self.op)
+            return
+        if self.mode == 5:
+            self.reveal()
+        if self.tool in ("brush", "erase"):
+            if self.op == "intersect":
+                self.intersection = np.zeros_like(self.a)
+            self.paint_add = self.op != "subtract"
             self.stroke(self.pos)
+        else:
+            self.points.append((x, y))
+            if self.tool == "wand":
+                self.finish_path()
+        self.update()
+
+    def mouseDoubleClickEvent(self, e):
+        if self.tool == "polygon" and self.points:
+            self.points.append(self.point(e.position()))
+            self.finish_path()
+        else:
+            self.mousePressEvent(e)
 
     def mouseMoveEvent(self, e):
         self.pos = e.position()
@@ -169,18 +339,35 @@ class MaskCanvas(QWidget):
             self.pan = self.pos
         elif self.last is not None:
             self.stroke(self.pos)
+        elif self.points and self.tool != "polygon":
+            self.points.append(self.point(self.pos))
         self.update()
 
     def mouseReleaseEvent(self, e):
+        if self.pan is not None:
+            self.pan = None
+            self.setCursor(Qt.CrossCursor)
+            return
         if self.last is not None:
             self.stroke(e.position())
             self.last = None
-            self.commit()
-        self.pan = None
-        self.setCursor(Qt.CrossCursor)
+            if self.op == "intersect":
+                # The brush weights were collected independently of the old mask.
+                self.apply_mask(self.intersection, "intersect")
+                self.intersection = None
+            else:
+                self.commit()
+        elif self.points and self.tool != "polygon":
+            self.points.append(self.point(e.position()))
+            self.finish_path()
 
     def commit(self):
         if not self.tiles:
+            return
+        if hasattr(self, "publish_tiles"):
+            tiles, self.tiles = self.tiles, {}
+            self.publish_tiles(tiles)
+            self.update()
             return
         self.undo.append(self.tiles)
         self.tiles = {}
@@ -190,21 +377,26 @@ class MaskCanvas(QWidget):
         self.update()
 
     def step(self, forward=False):
-        if self.last is not None:
+        if self.points or self.last is not None:
+            self.cancel_path()
             return
         src, dst = (self.redo, self.undo) if forward else (self.undo, self.redo)
         if not src:
             return
         tiles = src.pop()
+        self.swap(tiles)
+        dst.append(tiles)
+
+    def swap(self, tiles):
         for (x, y), old in tiles.items():
             region = self.a[y : y + 128, x : x + 128]
             tiles[x, y] = region.copy()
             region[:] = old
             self.compose(x, y, x + 128, y + 128)
-        dst.append(tiles)
         self.update()
 
     def reset(self):
+        self.cancel_path()
         for y in range(0, self.h, 128):
             for x in range(0, self.w, 128):
                 sl = np.s_[y : y + 128, x : x + 128]
@@ -223,7 +415,7 @@ class MaskEditor(QDialog):
         self.resize(980, 720)
         self.setStyleSheet("""
           QDialog {background:#edf1f6} QLabel {color:#26364b;background:transparent}
-          QPushButton,QComboBox {background:white;color:#20334d;padding:7px;border:1px solid #b9cadc;border-radius:5px}
+          QPushButton,QComboBox,QSpinBox {background:white;color:#20334d;padding:7px;border:1px solid #b9cadc;border-radius:5px}
           QPushButton:checked,QPushButton#apply {background:#1967ae;color:white}
           QPushButton:hover {border:1px solid #1786da}
         """)
@@ -242,14 +434,6 @@ class MaskEditor(QDialog):
             row.addWidget(b)
             return b
 
-        group = QButtonGroup(self)
-        for label, add in (
-            [("+ Tô", True), ("− Bớt", False)] if region else [("+ Giữ lại", True), ("− Xóa nền", False)]
-        ):
-            b = button(bar, label, lambda value=add: setattr(canvas, "add", value))
-            group.addButton(b)
-            b.setCheckable(True)
-            b.setChecked(add)
         self.mode = QComboBox()
         self.mode.addItems(["Nền đã chọn", "Phủ đỏ vùng xóa", "Mặt nạ trắng đen", "Ảnh gốc · chỉ xem"])
         if region:
@@ -265,32 +449,120 @@ class MaskEditor(QDialog):
         button(bar, "Làm lại", lambda: canvas.step(True))
         button(bar, "Xóa vùng tô" if region else "Về mask AI", canvas.reset)
         button(bar, "Vừa khung", canvas.fit)
-        tools = QHBoxLayout()
-        layout.addLayout(tools)
-
-        def slider(title, low, high, start, suffix, fn):
-            label = QLabel()
-            s = QSlider(Qt.Horizontal)
-            s.setRange(low, high)
-            s.valueChanged.connect(lambda n: label.setText(f"{title}  {n}{suffix}"))
-            s.valueChanged.connect(fn)
-            s.setValue(start)
-            tools.addWidget(label)
-            tools.addWidget(s)
-            return s
-
-        self.size_slider = slider("Cỡ cọ", 3, 180, 34, " px", lambda _: canvas.update())
-        self.soft_slider = slider("Mềm viền", 0, 100, 35, "%", lambda v: setattr(canvas, "soft", v))
+        install_tools(self, layout, canvas)
         layout.addWidget(canvas, 1)
         foot = QHBoxLayout()
         layout.addLayout(foot)
-        foot.addWidget(QLabel("Chuột phải đảo cọ  ·  Lăn để zoom  ·  Giữ nút giữa để kéo ảnh"))
+        foot.addWidget(QLabel("Shift cộng · Alt trừ · Space kéo ảnh · Q đổi mặt nạ"))
         foot.addStretch()
         button(foot, "Hủy", self.reject)
         button(foot, "Áp dụng", self.accept).setObjectName("apply")
-        for seq, fn in [
-            ("Ctrl+Z", canvas.step),
-            ("Ctrl+Y", lambda: canvas.step(True)),
-            ("Ctrl+0", canvas.fit),
-        ]:
-            QShortcut(seq, self, activated=fn)
+        QShortcut("Ctrl+Z", self, activated=canvas.step)
+        QShortcut("Ctrl+Y", self, activated=lambda: canvas.step(True))
+        QShortcut(
+            "Q", self, activated=lambda: self.mode.setCurrentIndex(0 if self.mode.currentIndex() else 1)
+        )
+        canvas.setFocus()
+
+
+def install_tools(owner, layout, canvas, body=False, rail=None):
+    def row():
+        bar = QHBoxLayout()
+        layout.addLayout(bar)
+        return bar
+
+    def button(bar, label, fn):
+        b = QPushButton(label)
+        b.setAutoDefault(False)
+        b.clicked.connect(lambda _: fn())
+        bar.addWidget(b)
+        return b
+
+    bar = rail if rail is not None else row()
+    tools = QButtonGroup(owner)
+    choices = [
+        ("brush", "Cọ", "B"),
+        ("erase", "Tẩy", "E"),
+        ("lasso", "Lasso", "L"),
+        ("polygon", "Đa giác", "Shift+L"),
+        ("wand", "Đũa thần", "W"),
+        ("quick", "Quét nhanh", "Shift+W"),
+    ]
+    if body:
+        choices.insert(0, ("body", "Bộ phận", "A"))
+    for tool, label, key in choices:
+        b = button(
+            bar,
+            label + "   " + key if rail is not None else label,
+            lambda t=tool: canvas.change_tool(t),
+        )
+        b.setToolTip(label + " (" + key + ")")
+        b.setCheckable(True)
+        tools.addButton(b)
+        b.setChecked(tool == "brush")
+        QShortcut(key, owner, activated=b.click)
+    if rail is not None:
+        rail.addStretch()
+        bar = row()
+    canvas.operation_box = QComboBox()
+    for op, label in [("add", "Cộng"), ("new", "Chọn mới"), ("subtract", "Trừ"), ("intersect", "Giao")]:
+        canvas.operation_box.addItem(label, op)
+    canvas.operation_box.setToolTip(
+        "Lasso, đũa thần và chọn nhanh. Shift cộng, Alt trừ, Shift+Alt giao."
+    )
+    canvas.operation_box.setEnabled(False)
+    bar.addWidget(canvas.operation_box)
+    if rail is None:
+        bar = row()
+
+    def number(label, low, high, value, suffix=""):
+        n = QSpinBox()
+        n.setRange(low, high)
+        n.setValue(value)
+        n.setSuffix(suffix)
+        n.setPrefix(label + " ")
+        bar.addWidget(n)
+        return n
+
+    owner.size_slider = number("Cọ", 1, 500, 34, " px")
+    owner.size_slider.valueChanged.connect(lambda _: canvas.update())
+    owner.soft_slider = number("Mềm", 0, 100, 35, "%")
+    owner.soft_slider.valueChanged.connect(lambda v: setattr(canvas, "soft", v))
+    canvas.tolerance = number("Dung sai", 0, 255, 22)
+    canvas.tolerance.setToolTip("Độ lệch màu RGB cho Đũa thần và Quét nhanh")
+    bar = row()
+    effect = QComboBox()
+    for action, label in [
+        ("feather", "Mờ biên"),
+        ("expand", "Nới vùng"),
+        ("contract", "Thu vùng"),
+        ("smooth", "Làm mượt"),
+    ]:
+        effect.addItem(label, action)
+    bar.addWidget(effect)
+    radius = number("Bán kính", 1, 32, 3, " px")
+
+    def apply(fn):
+        if canvas.mode == 3:
+            return
+        canvas.cancel_path()
+        if canvas.mode == 5:
+            canvas.reveal()
+        canvas.apply_mask(fn(canvas.a))
+        canvas.setFocus()
+
+    clear = lambda: apply(np.zeros_like)
+    invert = lambda: apply(np.bitwise_not)
+    button(bar, "Chỉnh biên", lambda: apply(lambda a: refine(a, effect.currentData(), radius.value())))
+    button(bar, "Đảo", invert).setToolTip("Ctrl+Shift+I")
+    button(bar, "Bỏ chọn", clear).setToolTip("Ctrl+D")
+    if body:
+        button(bar, "Vừa ảnh", canvas.fit)
+    for key, fn in [
+        ("Ctrl+D", clear),
+        ("Ctrl+Shift+I", invert),
+        ("Ctrl+0", canvas.fit),
+        ("[", lambda: owner.size_slider.setValue(owner.size_slider.value() - 5)),
+        ("]", lambda: owner.size_slider.setValue(owner.size_slider.value() + 5)),
+    ]:
+        QShortcut(key, owner, activated=fn)

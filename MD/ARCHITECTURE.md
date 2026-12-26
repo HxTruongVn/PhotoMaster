@@ -72,3 +72,7 @@ ui/actions.py binds window shortcuts to existing buttons and session actions. It
 - Check photomaster/paths.py before changing resource lookup. Moving the source folder can leave the installed panel pointing to an old launcher.
 - Check both photomaster/__init__.py and PhotoMasterBridge/manifest.json when comparing installed versions. The protocol number has a separate compatibility role.
 - The [build guide](../docs/BUILD.md) covers distribution. MD/ stays in Git. docs/ ships with the application.
+
+## Selection editing
+
+Both renderers receive source-sized masks. core/selection.py combines masks, uses fixed-range connected RGB selection and refines edges. ui/mask_editor.py owns pointer mapping, paths, tile deltas and shared controls. ui/region_editor.py tracks protected and editable masks separately, interleaving tile swaps and layer snapshots in one undo sequence. Body picking uses cached analysis, including shoulder displacement when active. Only a confirmed layer affects output. The 1024 px effect preview, 1200 px contour and 1280 px quick sweep are display or sampling aids. No preview replaces the full-resolution source. No Bridge protocol change.

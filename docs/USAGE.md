@@ -190,15 +190,31 @@ Mở Setup.cmd → Quản lý cài đặt…. Hãy đóng Photo Master trước 
    Nếu chuyển vị trí app, trỏ lại đường dẫn
    PhotoMaster_Photoshop.pyw trong Bridge. Gói này kèm Bridge 4.3.5.
 
+## Công cụ chọn vùng
+
+Chỉnh vùng và Sửa mask nền dùng cùng công cụ trong cả hai chế độ. Trong Chỉnh vùng, chọn Vùng chỉnh (đỏ) hoặc Bảo vệ (xanh). Mỗi lần chỉ hiện lớp phủ đang thao tác. Vùng bảo vệ bị loại khi tạo lớp. Bấm Q để ẩn hoặc hiện lớp phủ. Trong Sửa mask nền, Q chuyển giữa nền đã chọn và lớp phủ vùng xóa.
+
+| Thao tác | Cách dùng |
+| --- | --- |
+| A · Bộ phận | Riêng Chỉnh vùng. Bấm vào tóc, mặt, cổ, vai, áo hoặc nền. App lấy vùng có điểm nhận diện cao nhất tại vị trí bấm. Lần đầu có thể cần tải mô hình phân vùng hiện có. |
+| B / E | Tô hoặc tẩy. Chuột phải đảo cọ. Phím [ và ] đổi cỡ cọ. |
+| L / Shift+L | Kéo Lasso tự do hoặc bấm từng đỉnh đa giác. Enter hoặc bấm đúp để khép. Backspace bỏ đỉnh cuối. Esc hủy nét đang vẽ. |
+| W / Shift+W | Bấm chọn mảng màu liền nhau hoặc kéo quét qua nhiều màu. Giảm Dung sai khi áo và nền gần màu. Quét nhanh lấy mẫu trên ảnh tối đa 1280 px cạnh dài, nên dùng cọ sửa chi tiết nhỏ. |
+| Shift / Alt / Shift+Alt | Cộng, trừ hoặc giao với vùng hiện tại. Giữ phím từ đầu nét. Có thể chọn Chọn mới cho Lasso, Đũa thần, Quét nhanh và Bộ phận. |
+| Ctrl+D / Ctrl+Shift+I | Xóa hoặc đảo mask đang chỉnh. Ctrl+Z hoàn tác, Ctrl+Y làm lại. |
+| Space + kéo / con lăn | Di chuyển và phóng tại con trỏ. Ctrl+0 vừa khung. |
+
+Chọn Mờ biên, Nới vùng, Thu vùng hoặc Làm mượt, đặt bán kính theo pixel ảnh nguồn rồi bấm Chỉnh biên. Đường viền đứt trên vùng tô dùng ngưỡng 50%, lớp vẫn giữ độ mềm của mask.
+
 ## CHỈNH VÙNG TRÊN LỚP RIÊNG
-1. Mở ảnh hoặc Lấy từ PS. Chọn Chỉnh sửa vùng → Chỉnh vùng. Sửa mask nền vẫn là cọ tách nền.
+1. Mở ảnh hoặc Lấy từ PS. Chọn Chỉnh sửa vùng → Chỉnh vùng. Chọn trực tiếp trên ảnh, không cần mở thêm hộp thoại.
 2. Tô vùng chỉnh bằng chuột trái, dùng chuột phải để bớt. Lăn chuột để phóng to.
    Tô Bảo vệ lên mặt, tóc hoặc cổ trước khi tạo lớp. Mọi điểm có nét bảo vệ
    được loại khỏi lớp mới. Cọ này không thay đổi các lớp đã tạo trước đó.
 3. Chọn Độ sáng, Độ bão hòa, Làm mịn hoặc Mẫu PNG. Với áo, dùng mẫu đã
    tách nền trong suốt. App co giãn mẫu vào khung bao vùng tô còn lại.
    Để tự căn theo vai, hãy dùng Chỉnh sửa vùng → Tinh chỉnh và trang phục ở cửa sổ chính.
-4. Nhấn Tạo lớp và xem trước. Có thể tạo tiếp lớp khác từ hình đang thấy.
+4. Bật Xem thử hiệu ứng để kiểm tra trên ảnh nhỏ. Nhấn Tạo lớp và xem trước để giữ hiệu ứng. Có thể tạo tiếp lớp khác từ hình đang thấy.
    Lớp điều chỉnh được tính lại khi lớp dưới thay đổi. Dùng Hiện, Độ đục,
    Xóa, Hoàn tác hoặc Làm lại. Giữ xem gốc để so sánh. Hủy bỏ các thay đổi
    trong lần mở này. Áp dụng các lớp để về cửa sổ chính, F2 để xuất.
@@ -329,7 +345,7 @@ Dùng Bridge 4.3.5 để nhập vùng chọn từ PS. Không chạy đồng th�
 
 ## SỬA VÙNG CHỌN
 Chọn Nền và mở rộng → Sửa mask nền. Cả hai chế độ đều tô trên ảnh nguồn trước khi căn khung.
-- + Giữ lại phục hồi tóc, tai hoặc vai bị thiếu. − Xóa nền loại phần nền còn sót.
+- Cọ (B) phục hồi tóc, tai hoặc vai bị thiếu. Tẩy (E) loại phần nền còn sót. Bỏ chọn trong cửa sổ này xóa toàn bộ mask giữ. Dùng Ctrl+Z hoặc Về mask AI để phục hồi.
 - Nhấn giữ chuột trái và tô. Chuột phải tạm đảo chức năng cọ. Chọn cỡ và độ mềm.
 - Lăn chuột để phóng ngay vị trí con trỏ. Giữ nút giữa để di chuyển ảnh.
 - Phủ đỏ vùng xóa giúp kiểm tra viền. Mặt nạ trắng đen hiện vùng giữ bằng màu trắng.

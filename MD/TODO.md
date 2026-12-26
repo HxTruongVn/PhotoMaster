@@ -63,3 +63,7 @@ Use two portraits of different sizes, one image without a face and one unreadabl
 ## Evidence for closure
 
 Record app commit, installed Bridge version, Windows and PS versions, steps, result and a sanitized evidence link. Mark a reproduced failure open. Move to done only when its acceptance checks pass. Retain IDs when priorities change. Link confirmed fixes in [CHANGELOG](CHANGELOG.md).
+
+## Selection editor · live verification
+
+On Windows, compare a blue shirt against a blue background at low and high tolerance. Verify hair, soft masks, shoulder warp and imported PS selections. Try Space drag, modifier keys, polygon closure, undo across protection and layer edits, and 125% display scaling. Compare effect preview with committed layers in standalone and Photoshop. The Qt checks use synthetic colors and cached part masks.

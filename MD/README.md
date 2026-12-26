@@ -28,6 +28,10 @@ Photo Master căn ảnh chân dung theo mắt, chỉnh vùng, thay nền và xu�
 4. Mở Photoshop và chọn đúng `PhotoMaster_Photoshop.pyw` trong Bridge. Chọn lại nếu đã di chuyển thư mục. Nút **Mở Photo Master** chỉ mở hoặc hiện cửa sổ.
 5. Khi cập nhật bản làm việc, đóng app và dùng **Fetch origin → Pull origin**. Nếu mã Bridge thay đổi, cập nhật cả plugin đã cài. Nếu dùng bản cài riêng, xem [hướng dẫn bảo trì](../docs/USAGE.md).
 
+## Chọn trực tiếp trên ảnh
+
+Trong **Chỉnh sửa vùng → Chỉnh vùng**, bấm **A** rồi bấm vào áo hoặc tóc. Dùng **Alt** để bớt vùng, **B** để tô và **E** để tẩy. Bật **Xem thử hiệu ứng**, sau đó bấm **+ Tạo lớp và xem trước** để giữ kết quả. **Sửa mask nền** dùng chung cọ, Lasso và chọn theo màu. Xem [phím tắt và cách chỉnh biên](../docs/USAGE.md#công-cụ-chọn-vùng).
+
 ## Bridge 4.3.5 · R3
 
 Nút chính chuyển giữa **Mở** và **Hiện Photo Master**. Trong **Cài đặt và hỗ trợ**, đổi đường dẫn, kết nối lại hoặc chọn đồng bộ thủ công. Khi dùng chế độ thông minh, trở lại cửa sổ đầy đủ để cập nhật ảnh. Chế độ thủ công dùng **Lấy từ PS**.

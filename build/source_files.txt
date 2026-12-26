@@ -61,6 +61,7 @@ photomaster/core/project.py
 photomaster/core/quality.py
 photomaster/core/resources.py
 photomaster/core/segmentation.py
+photomaster/core/selection.py
 photomaster/core/session.py
 photomaster/core/validation.py
 photomaster/diagnostics.py

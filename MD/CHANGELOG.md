@@ -4,6 +4,8 @@
 
 ## Chưa phát hành
 
+- Chỉnh vùng trực tiếp trên ảnh, chọn bộ phận bằng một cú bấm, tách vùng bảo vệ và xem thử trước khi tạo lớp. Chỉnh vùng và Sửa mask nền dùng chung Lasso, đa giác, chọn màu, quét nhanh, chỉnh biên và phím tắt.
+
 - Bridge 4.3.5 · R3 gom thao tác mở và hiện app, đưa tùy chọn vào Cài đặt và hỗ trợ, thêm tiến trình và nút dừng. Cập nhật theo sự kiện khi trở về app, hỗ trợ chế độ thủ công, xem nhanh RGB và sửa mask hai chiều trên bản sao.
 
 - `fix(bridge)` Panel 4.3.5 · R2 gọi ứng dụng ngay khi bấm Kết nối lại lúc chưa kết nối. Giữ lỗi mở tệp trên panel và báo khi ứng dụng chưa phản hồi sau 10 giây.
