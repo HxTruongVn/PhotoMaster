@@ -42,7 +42,7 @@ def setup_lock():
     import msvcrt
 
     with (ROOT / ".setup.lock").open("a+b") as handle:
-        deadline = time.monotonic() + 1200
+        deadline = time.monotonic() + 6
         handle.seek(0)
         while True:
             try:
@@ -50,7 +50,7 @@ def setup_lock():
                 break
             except OSError:
                 if time.monotonic() >= deadline:
-                    raise TimeoutError("Another setup is still running")
+                    raise TimeoutError("Một phiên Setup khác đang chạy. Đóng phiên đó rồi thử lại.")
                 time.sleep(0.5)
         try:
             yield
@@ -62,7 +62,11 @@ def setup_lock():
 def command(*args, quiet=False):
     return (
         subprocess.run(
-            [str(PY), "-I", *args], cwd=ROOT, check=not quiet, capture_output=quiet
+            [str(PY), "-I", *args],
+            cwd=ROOT,
+            check=not quiet,
+            capture_output=quiet,
+            timeout=900 if "install" in args else 120 if "ensurepip" in args else 45,
         ).returncode
         == 0
     )
@@ -85,7 +89,7 @@ def prepare(ready_only=False):
         if ENV.exists():
             ENV.rename(ROOT / (".venv-old-" + str(time.time_ns())))
         print("Creating .venv ...", flush=True)
-        venv.EnvBuilder(with_pip=True).create(ENV)
+        venv.EnvBuilder(with_pip=False).create(ENV)
     if not command("-c", "import pip", quiet=True):
         if ready_only:
             raise SystemExit(2)
@@ -100,10 +104,12 @@ def prepare(ready_only=False):
             "--disable-pip-version-check",
             "install",
             "--only-binary=:all:",
+            "--progress-bar",
+            "off",
             "--timeout",
-            "60",
+            "30",
             "--retries",
-            "3",
+            "2",
             "-r",
             str(REQ),
         )
@@ -141,6 +147,30 @@ def launch(mode, ready_only=False, action="launch"):
         show(mode)
         return
     with setup_lock():
+        if action == "repair":
+            from tools.maintenance import ensure_closed
+
+            ensure_closed()
+            if (
+                ENV.is_symlink()
+                or ENV.resolve() != ENV
+                or (ENV.exists() and not (ENV / "pyvenv.cfg").is_file())
+            ):
+                raise RuntimeError("Invalid environment folder")
+            old = ROOT / (".venv-old-" + str(time.time_ns()))
+            if ENV.exists():
+                ENV.rename(old)
+            try:
+                prepare(False)
+                command("-c", SMOKE)
+                config.remember(config.LOCATION)
+            except BaseException:
+                if ENV.exists():
+                    ENV.rename(ROOT / (".venv-failed-" + str(time.time_ns())))
+                if old.exists():
+                    old.rename(ENV)
+                raise
+            return
         prepare(ready_only)
         if not ready_only:
             config.remember(config.LOCATION)
@@ -151,7 +181,18 @@ def launch(mode, ready_only=False, action="launch"):
 if __name__ == "__main__":
     try:
         action = "wizard" if "--wizard" in sys.argv else "check" if "--check" in sys.argv else "launch"
-        launch(sys.argv[1], "--ready-only" in sys.argv, action)
+        launch(sys.argv[1], "--ready-only" in sys.argv, "repair" if "--repair" in sys.argv else action)
+    except (subprocess.TimeoutExpired, TimeoutError) as error:
+        print(
+            "SETUP_TIMEOUT "
+            + (
+                str(error)
+                if isinstance(error, TimeoutError)
+                else f"Bước cài đặt vượt {error.timeout} giây. Kiểm tra kết nối và Nhật ký."
+            ),
+            flush=True,
+        )
+        sys.exit(3)
     except Exception:
         traceback.print_exc()
         with (ROOT / "setup.log").open("a", encoding="utf-8") as log:

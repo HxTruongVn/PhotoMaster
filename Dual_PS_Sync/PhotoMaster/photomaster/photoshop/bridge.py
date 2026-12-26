@@ -13,10 +13,15 @@ from .websocket_server import _UxpWsServer
 
 def is_modal_error(error):
     message = str(error).casefold()
-    return any(part in message for part in (
-        "host is in a modal state", "photoshop is in a modal state",
-        "host is in modal state", "photoshop is in modal state",
-    ))
+    return any(
+        part in message
+        for part in (
+            "host is in a modal state",
+            "photoshop is in a modal state",
+            "host is in modal state",
+            "photoshop is in modal state",
+        )
+    )
 
 
 def _wait_file(path, timeout=20.0):
@@ -77,7 +82,6 @@ class PhotoshopBridge:
             if stop.wait(max(0.0, limit - (time.time() - t0))):
                 return
             if _stop_requested():
-                self._server.send_abort()
                 return
             callback = PhotoshopBridge.on_slow
             if callback:
@@ -102,9 +106,36 @@ class PhotoshopBridge:
         raw = self.run_pipeline(
             "docinfo", ["doc_info"], {"returnInfo": True}, settle_delay=0, timeout=10
         )
-        if not raw.startswith("{") or json.loads(raw).get("bridge") != 2:
-            raise RuntimeError("Cần cập nhật plugin PhotoMaster Bridge 3.6.0 trong gói này.")
+        if not raw.startswith("{") or json.loads(raw).get("bridge") != 8:
+            raise RuntimeError("Cần cập nhật PhotoMaster Bridge 4.3.5 bằng Setup.")
         return json.loads(raw)
+
+    def selection_mask(self, key, size):
+        from tempfile import TemporaryDirectory
+        from PIL import Image
+        from photomaster.runtime import data_dir
+
+        with TemporaryDirectory(dir=data_dir()) as folder:
+            path = Path(folder) / "selected.raw"
+            cfg = dict(expectedId=key[0], state=key[1], path=str(path))
+            meta = json.loads(self.run_pipeline("selection", ["read_selection"], cfg, timeout=30))
+            if (meta["id"], meta["state"]) != key or (meta["width"], meta["height"]) != size:
+                raise ValueError("Vùng chọn và ảnh xem trước không khớp.")
+            x, y, w, h = (meta[k] for k in ("x", "y", "w", "h"))
+            if (
+                not all(type(n) is int for n in (x, y, w, h))
+                or min(x, y) < 0
+                or min(w, h) < 1
+                or x + w > size[0]
+                or y + h > size[1]
+                or path.stat().st_size != w * h
+            ):
+                raise ValueError("Kích thước mask Photoshop không hợp lệ.")
+            mask = Image.new("L", size)
+            mask.paste(Image.frombytes("L", (w, h), path.read_bytes()), (x, y))
+            if not mask.getbbox():
+                raise ValueError("Vùng chọn trống.")
+            return mask
 
     def open_document(self, path):
         src = Path(path).resolve()

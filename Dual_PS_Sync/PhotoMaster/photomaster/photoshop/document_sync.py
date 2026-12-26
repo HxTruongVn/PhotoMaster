@@ -1,4 +1,4 @@
-"""Read Photoshop documents on user input only. No tab polling or timed retries."""
+"""Foreground-only document checks and explicit selection import."""
 
 import os
 import subprocess
@@ -11,7 +11,8 @@ import numpy as np
 import win32api
 import win32con
 import win32gui
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import (
     QFileDialog,
     QMessageBox,
@@ -33,12 +34,176 @@ class DocumentSyncMixin:
     _passive_read = None
     _blocked_by_ps = False
 
+    _probe_token = None
+    _pending_import = False
+    _importing = False
+    _next_probe = 0.0
+
+    def _foreground(self):
+        return (
+            self.isVisible()
+            and self.isActiveWindow()
+            and not self.isMinimized()
+            and not self.is_mini
+            and not self._is_closing
+            and not _APP_CLOSING.is_set()
+            and QApplication.applicationState() == Qt.ApplicationActive
+            and QApplication.activeModalWidget() is None
+        )
+
     def changeEvent(self, event):
         super().changeEvent(event)
-        if event.type() == QEvent.ActivationChange and not self.isActiveWindow():
+        if event.type() in (QEvent.ActivationChange, QEvent.WindowStateChange):
+            self._focus_changed()
+            if self.isActiveWindow() and hasattr(self, "_sync_timer"):
+                QTimer.singleShot(0, self._resume_foreground)
+
+    def _resume_foreground(self):
+        if not self._sync_timer.isActive() and self._foreground():
+            self._focus_changed()
+
+    def _focus_changed(self):
+        if not hasattr(self, "_sync_timer"):
+            return
+        if self._foreground():
+            self._next_probe = 0
+            self._sync_timer.start()
+            QTimer.singleShot(120, self._probe_document)
+        else:
+            self._sync_timer.stop()
+            if self._probe_token is not None:
+                self._probe_token.set()
             self._needs_check = True
+            self._pending_import = False
             if self._passive_read is not None:
                 self._passive_read.set()
+
+    def _probe_document(self):
+        if (
+            not self._foreground()
+            or self._editing_mask
+            or self._running
+            or self._preview_grabbing
+            or self.chk_batch.isChecked()
+            or not PhotoshopBridge.is_connected()
+            or time.monotonic() < self._next_probe
+        ):
+            return
+        if self._probe_token is not None:
+            return
+        token = self._probe_token = threading.Event()
+
+        def probe():
+            try:
+                if self._probe_token is not token:
+                    return
+                info = PhotoshopBridge().active_info()
+                self.after(0, self._probe_ready, token, info, "")
+            except Exception as exc:
+                self.after(0, self._probe_ready, token, None, str(exc))
+
+        threading.Thread(target=probe, daemon=True).start()
+
+    def _probe_ready(self, token, info, error):
+        if self._probe_token is not token:
+            return
+        self._probe_token = None
+        if token.is_set():
+            return
+        if (
+            not self._foreground()
+            or self._editing_mask
+            or self._running
+            or self._preview_grabbing
+            or self.chk_batch.isChecked()
+            or not PhotoshopBridge.is_connected()
+        ):
+            return
+        if not info:
+            self._next_probe = time.monotonic() + 3
+            self.set_status("Chưa đồng bộ · " + error, "orange")
+            return
+        if not info["count"]:
+            if self.session.document_id:
+                self._clear_ps_view()
+                self.set_status("Photoshop chưa mở ảnh.", "blue")
+            return
+        key = (info["id"], info.get("history"))
+        if key[1] is None:
+            return
+        if (
+            not self._blocked_by_ps
+            and self.session.preview is not None
+            and key == (self.session.document_id, self.session.document_state)
+        ):
+            self._needs_check = False
+            return
+        self.load_active_ps_preview(check_only_if_changed=True, silent=True, known=info)
+
+    def _import_ps_mask(self):
+        if self._running or self._editing_mask or self._importing:
+            return
+        if self.chk_batch.isChecked():
+            self.set_status("Tắt Hàng loạt để nhập vùng chọn của một ảnh.", "orange")
+            return
+        if not PhotoshopBridge.is_connected():
+            self.set_status("Hãy kết nối Bridge 4.1.", "orange")
+            return
+        self._pending_import = True
+        if not self._preview_grabbing:
+            self.load_active_ps_preview(check_only_if_changed=True)
+
+    def _read_pending_mask(self):
+        if not self._pending_import:
+            return
+        self._pending_import = False
+        key = (self.session.document_id, self.session.document_state)
+        entry = self.session.sources.get(key)
+        if not entry or not key[0] or key[1] is None:
+            self.set_status("Hãy mở ảnh và chọn vùng trong Photoshop.", "orange")
+            return
+        self._preview_grabbing = self._importing = True
+        self.import_mask_btn.setEnabled(False)
+        self.set_status("Đang đọc vùng chọn Photoshop…", "blue")
+        token = self._passive_read = threading.Event()
+
+        def worker():
+            try:
+                from PIL import Image
+
+                with Image.open(entry.path) as im:
+                    size = im.size
+                ps = PhotoshopBridge()
+                if token.is_set():
+                    raise InterruptedError()
+                mask = ps.selection_mask(key, size)
+                if token.is_set():
+                    raise InterruptedError()
+                info = ps.active_info()
+                if key != (info["id"], info.get("history")):
+                    raise ValueError("Ảnh vừa thay đổi. Hãy tạo lại mask.")
+                self.after(0, self._mask_ready, key, mask, "")
+            except Exception as exc:
+                self.after(0, self._mask_ready, key, None, str(exc))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _mask_ready(self, key, mask, error):
+        token = self._passive_read
+        self._passive_read = None
+        self._preview_grabbing = self._importing = False
+        self.import_mask_btn.setEnabled(True)
+        if (
+            self._is_closing
+            or token.is_set()
+            or key != (self.session.document_id, self.session.document_state)
+        ):
+            return
+        if mask is None:
+            self.set_status(error or "Không đọc được vùng chọn.", "orange")
+            return
+        self.set_status("Đã đọc vùng chọn PS · Áp dụng các lớp để lưu trong phiên.", "green")
+        self._edit_regions(imported=mask)
 
     def eventFilter(self, watched, event):
         if event.type() == QEvent.MouseButtonPress and event.button() == Qt.LeftButton:
@@ -48,14 +213,15 @@ class DocumentSyncMixin:
 
     def toggle_mini_ui(self):
         super().toggle_mini_ui()
-        # Restoring a startup preference is not a user action.
+        self._focus_changed()
         if not self.is_mini and self.isVisible() and hasattr(self, "_preview_controls"):
             self._needs_check = True
             self._on_preview_interaction()
 
     def _on_preview_interaction(self):
         if (
-            not self._needs_check
+            not self._foreground()
+            or not self._needs_check
             or self._editing_mask
             or self._running
             or self._preview_grabbing
@@ -64,10 +230,11 @@ class DocumentSyncMixin:
             or not PhotoshopBridge.is_connected()
         ):
             return
-        self.load_active_ps_preview(check_only_if_changed=True)
+        self._next_probe = 0
+        self._probe_document()
 
     def _wait_for_ps(self, info, paths):
-        # No scheduled retries: a new interaction is required.
+        self._next_probe = time.monotonic() + 2.5
         target = (info or {}).get("id")
         if target and target != self.session.document_id:
             self._clear_ps_view()
@@ -103,6 +270,14 @@ class DocumentSyncMixin:
 
         threading.Thread(target=_launch, daemon=True).start()
 
+    def _photoshop_exited(self):
+        if not self.close_with_ps.isChecked() or self._is_closing:
+            return
+        if QApplication.activeModalWidget() or self._editing_mask:
+            self.set_status("Photoshop đã đóng · Giữ cửa sổ để hoàn tất chỉnh sửa.", "orange")
+            return
+        self.on_closing()
+
     def _start_ps_lifecycle_watcher(self):
         def _watch():
             ps_seen = False
@@ -112,8 +287,8 @@ class DocumentSyncMixin:
                 elif ps_seen:
                     time.sleep(1.2)
                     if not PhotoshopBridge.is_connected() and not _is_photoshop_running():
-                        self.after(0, self.on_closing)
-                        return
+                        self.after(0, self._photoshop_exited)
+                        ps_seen = False
                 time.sleep(0.6)
 
         threading.Thread(target=_watch, daemon=True).start()
@@ -147,26 +322,40 @@ class DocumentSyncMixin:
         self.after(
             0, self.connection.setText, "●  Photoshop · Đã kết nối" if connected else "●  Chờ Photoshop"
         )
-        if _APP_CLOSING.is_set() or self._running:
+        if _APP_CLOSING.is_set():
+            return
+        if self._running:
+            if not connected:
+                self.after(0, self._disconnect_during_job, self._job_token)
             return
         if connected:
             self.after(
                 0,
-                lambda: self.set_status("Đã kết nối · Bấm vào khung ảnh hoặc Lấy từ PS để xem", "green"),
+                lambda: self.set_status("Đã kết nối · Đồng bộ khi dùng Photo Master", "green"),
             )
             self.after(0, self._connection_changed, True)
         else:
             self.after(0, self._connection_changed, False)
             self.after(0, lambda: self.set_status("Đang chờ plugin PhotoMaster Bridge...", "orange"))
 
+    def _disconnect_during_job(self, token):
+        if self._running and token is self._job_token:
+            self._needs_check = True
+            self._probe_token = None
+            self.session.proof_cache = None
+            self._request_stop()
+
     def _connection_changed(self, connected):
         self._needs_check = True
         if not connected:
+            self._probe_token = None
+            self._pending_import = False
             if self._passive_read is not None:
                 self._passive_read.set()
             self._clear_ps_view()
 
     def _clear_ps_view(self):
+        self._pending_proof = False
         self._blocked_by_ps = False
         self._needs_check = True
         self._cancel_quick(clear=True)
@@ -174,7 +363,7 @@ class DocumentSyncMixin:
         self.session.document_id = 0
         self.session.document_state = None
         self.session.proof_cache = None
-        self.ps_render.setText("Xem trước bằng Photoshop")
+        self.ps_render.setText("Xem bằng PS")
         self.session.paths = []
         self.session.preview = self.session.landmarks = None
         self.canvas.current = self.canvas.original = None
@@ -188,22 +377,35 @@ class DocumentSyncMixin:
         self.btn_pick_preview.setEnabled(True)
         self.btn_grab_ps.setEnabled(True)
         if cancelled:
+            self._pending_proof = False
+            self._pending_import = False
             self._needs_check = True
-            self.set_status("Bấm vào khung ảnh để kiểm tra lại tài liệu.", "blue")
+            if self._foreground():
+                self.set_status("Đang chờ đồng bộ tài liệu.", "blue")
         else:
             self._blocked_by_ps = False
-            self.set_status("Ảnh đang xem đã cập nhật.", "green")
+            if not self._silent_check:
+                self.set_status("Ảnh đang xem đã cập nhật.", "green")
+            self._read_pending_mask()
+            self._resume_proof()
 
-    def load_active_ps_preview(self, paths=None, check_only_if_changed=False):
+    def load_active_ps_preview(self, paths=None, check_only_if_changed=False, silent=False, known=None):
         if _APP_CLOSING.is_set() or self._is_closing or self._running or self._preview_grabbing:
             return
         if not PhotoshopBridge.is_connected():
             self.set_status("Đang chờ kết nối PhotoMaster Bridge.", "orange")
             return
+        self._probe_token = None
         paths = list(paths or [])
         pending_paths = list(self.session.paths) if check_only_if_changed or self._blocked_by_ps else []
         expected = self.session.document_id
         previous = (expected, self.session.document_state)
+        edited = bool(
+            self.session.automatic
+            or self.session.layer_stack
+            or self.session.mask_edit
+            or any(self.session.region_masks)
+        )
         can_reuse = (
             check_only_if_changed and self.session.preview is not None and not self._blocked_by_ps
         )
@@ -211,11 +413,13 @@ class DocumentSyncMixin:
         self._passive_read = cancelled if check_only_if_changed else None
         self._needs_check = False
         self._preview_grabbing = True
-        self.btn_pick_preview.setEnabled(False)
-        self.btn_grab_ps.setEnabled(False)
-        self.set_status(
-            "Đang mở ảnh trong Photoshop…" if paths else "Đang kiểm tra ảnh trong PS…", "blue"
-        )
+        self._silent_check = silent
+        if not silent:
+            self.btn_pick_preview.setEnabled(False)
+            self.btn_grab_ps.setEnabled(False)
+            self.set_status(
+                "Đang mở ảnh trong Photoshop…" if paths else "Đang kiểm tra ảnh trong PS…", "blue"
+            )
 
         def worker():
             info = None
@@ -225,12 +429,12 @@ class DocumentSyncMixin:
                     self.after(0, self._finish_check, True)
                     return
                 ps = PhotoshopBridge()
-                info = ps.open_document(paths[0]) if paths else ps.active_info()
-                if not info["count"]:
-                    self.after(0, self._finish_ps_view, info, None, [], "")
-                    return
+                info = known or (ps.open_document(paths[0]) if paths else ps.active_info())
                 if cancelled.is_set():
                     self.after(0, self._finish_check, True)
+                    return
+                if not info["count"]:
+                    self.after(0, self._finish_ps_view, info, None, [], "")
                     return
                 if (
                     can_reuse
@@ -245,7 +449,25 @@ class DocumentSyncMixin:
                     self.after(0, self._finish_ps_view, info, None, [], "changed")
                     return
                 key = (info["id"], info.get("history"))
+                if cancelled.is_set():
+                    self.after(0, self._finish_check, True)
+                    return
+                old = (
+                    self.session.sources.get(previous)
+                    if edited and previous[0] == key[0] and previous != key
+                    else None
+                )
                 entry = self.session.sources.photoshop(key, dest)
+                if old and old.path.exists():
+                    from PIL import Image, ImageChops
+
+                    with Image.open(old.path) as a, Image.open(entry.path) as b:
+                        info["same_pixels"] = a.size == b.size and all(
+                            ImageChops.difference(a.crop(box), b.crop(box)).getbbox() is None
+                            for box in (
+                                (0, y, a.width, min(y + 128, a.height)) for y in range(0, a.height, 128)
+                            )
+                        )
                 small = np.array(entry.rgb(preview=True))
                 landmarks = extract_preview_landmarks(small)
                 if cancelled.is_set():
@@ -276,6 +498,15 @@ class DocumentSyncMixin:
         if self._passive_read is not None and self._passive_read.is_set():
             self._finish_check(True)
             return
+        if not payload:
+            self._pending_proof = False
+            self._pending_import = False
+            if error:
+                self._next_probe = time.monotonic() + 3
+                if getattr(self, "_silent_check", False) and not is_modal_error(error):
+                    self._finish_check(True)
+                    self.set_status("Đồng bộ tạm dừng · " + error, "orange")
+                    return
         self._passive_read = None
         self._cancel_quick(clear=True)
         self.session.proof_cache = None
@@ -319,22 +550,32 @@ class DocumentSyncMixin:
                     error or "Photoshop chưa mở ảnh · Chọn Mở ảnh", "red" if error else "blue"
                 )
             return
-        if self.session.document_id != info["id"] or (
-            self.session.mask_edit and self.session.mask_edit[0][1] != info.get("history")
+        if info.get("same_pixels") and self.session.document_id == info["id"]:
+            self.rekey_edits((info["id"], info["history"]))
+        elif (
+            self.session.document_id != info["id"]
+            or self.session.document_state != info.get("history")
+            or (self.session.mask_edit and self.session.mask_edit[0][1] != info.get("history"))
         ):
             self._forget_mask()
         self.session.document_id = info["id"]
         self.session.paths = paths if len(paths) > 1 else []
         self.session.document_state = info.get("history")
-        self._accept_preview(*payload)
+        if info.get("same_pixels") and self.session.preview is not None:
+            self._on_tune_preview_changed()
+        else:
+            self._accept_preview(*payload)
         self.filename.setText(info["name"] + (f" · 1/{len(paths)}" if len(paths) > 1 else ""))
         self.set_status("Đã lấy từ Photoshop · " + info["name"], "green")
+
+        self._read_pending_mask()
+        self._resume_proof()
 
     def _pick_preview_images(self):
         if self._editing_mask or self._running or self._preview_grabbing:
             return
         if not PhotoshopBridge.is_connected():
-            self.set_status("Kết nối PhotoMaster Bridge 3.6 trước khi mở ảnh.", "orange")
+            self.set_status("Kết nối PhotoMaster Bridge 4.1 trước khi mở ảnh.", "orange")
             return
         paths, _ = QFileDialog.getOpenFileNames(
             self,

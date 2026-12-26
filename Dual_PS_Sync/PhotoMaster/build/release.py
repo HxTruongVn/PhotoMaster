@@ -27,6 +27,13 @@ def preflight():
     assert manifest["id"] == "com.photomaster.uxp.bridge" and manifest["version"] == version
     assert {".pyw", ".exe"} <= set(manifest["requiredPermissions"]["launchProcess"]["extensions"])
     for name in (
+        "tools/launch_app.py",
+        "tools/Start_Photoshop.cmd",
+        "tools/Start_Standalone.cmd",
+        "PhotoMaster_Standalone.pyw",
+        "PhotoMaster_Photoshop.pyw",
+        "Presets/Chan_dung_nhe.json",
+        "Presets/PortraitRules.json",
         "Icon/app.svg",
         "Icon/check.svg",
         "Icon/up.svg",

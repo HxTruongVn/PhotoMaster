@@ -61,6 +61,9 @@ def _quick_segment(rgb):
 
 
 def _close_mediapipe_models():
+    from .body_regions import close_models
+
+    close_models()
     with _MP_LOCK:
         _close_models_locked()
 
@@ -89,6 +92,31 @@ def compute_eye_tilt_deg(lm_data):
     return math.degrees(math.atan2(dy, dx))
 
 
+def visible_top(mask, cx, cy, span, chin):
+    # Require a connected subject through eye level and a stable run, not a stray pixel.
+    h, w = mask.shape
+    if span < 10 or chin <= cy or not (0 <= int(cx) < w and 0 <= int(cy) < h):
+        return None
+    _, labels = cv2.connectedComponents((mask > 0.58).astype(np.uint8))
+    k = labels[int(cy), int(cx)]
+    if not k:
+        return None
+    left, right = max(0, int(cx - span * 1.25)), min(w, int(cx + span * 1.25))
+    widths = (labels[: int(cy), left:right] == k).sum(axis=1)
+    # Ignore disconnected specks and a thin line leading into the hair.
+    depth = max(3, round(span * 0.12))
+    if widths.size < depth:
+        return None
+    runs = np.lib.stride_tricks.sliding_window_view(widths, depth)
+    starts = np.flatnonzero(
+        (runs.min(axis=1) > max(2, span * 0.09)) & (np.median(runs, axis=1) > 0.28 * span)
+    )
+    if not len(starts):
+        return None
+    top = int(starts[0])
+    return top if top > 1 and 0.5 * (chin - cy) < cy - top < 1.95 * (chin - cy) else None
+
+
 def extract_preview_landmarks(frame_rgb):
     """Phát hiện 1 lần trên ảnh gốc để kéo thanh trượt xem trước mượt không cần chạy lại AI."""
     h, w = frame_rgb.shape[:2]
@@ -112,7 +140,14 @@ def extract_preview_landmarks(frame_rgb):
     lower_face_h = max(10.0, cy_pt - eye_mid_y)
     top_y = max(0.0, eye_mid_y - lower_face_h * 0.96)
 
+    hair_top = None
+    if face_count == 1:
+        try:
+            hair_top = visible_top(_quick_segment(frame_rgb), (lx + rx) / 2, eye_mid_y, rx - lx, cy_pt)
+        except (ValueError, RuntimeError, cv2.error):
+            pass
     return {
+        "hair_top": hair_top,
         "face_count": face_count,
         "lx": lx,
         "ly": ly,

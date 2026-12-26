@@ -37,7 +37,7 @@ srv._connected.set()
 import time, json
 from PIL import Image
 
-state = dict(bridge=2, id=0, count=0, name="")
+state = dict(bridge=8, id=0, count=0, name="")
 calls = []
 w._finish_ps_view.__globals__["extract_preview_landmarks"] = lambda a: None
 
@@ -50,6 +50,12 @@ def execute(self, job, items, config, **kw):
     if job == "snapshot":
         assert config["expectedId"] == state["id"] != 0
         Image.new("RGB", (64, 90), "red").save(config["backupPath"])
+    if job == "selection":
+        assert items == ["read_selection"]
+        Path(config["path"]).write_bytes(bytes([0, 120, 255, 0, 0, 240]))
+        return json.dumps(
+            dict(id=state["id"], state=state["history"], width=64, height=90, x=7, y=8, w=3, h=2)
+        )
     return json.dumps(state)
 
 
@@ -59,7 +65,7 @@ bridge.run_pipeline = execute
 def wait():
     for n in range(300):
         app.processEvents()
-        if not w._preview_grabbing:
+        if not w._preview_grabbing and w._probe_token is None:
             return
         time.sleep(0.01)
     raise AssertionError
@@ -74,11 +80,18 @@ def click_canvas():
     wait()
 
 
+w.activateWindow()
+app.processEvents()
+if w.is_mini:
+    w.toggle_mini_ui()
 w._on_uxp_connection(True)
 QTest.qWait(350)
-assert not calls and not hasattr(w, "_sync_timer")
+assert w._sync_timer.isActive(), (w.is_mini, w.isActiveWindow(), app.applicationState())
+wait()
+calls.clear()
 assert w.testAttribute(Qt.WA_ShowWithoutActivating)
-click_canvas()
+w._probe_document()
+wait()
 assert not w.session.document_id
 assert [j for j, _, _ in calls] == ["docinfo"]
 calls.clear()
@@ -93,7 +106,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert w.filename.text() == src.name and w.session.document_id == 51 and not w.session.paths
     assert [x[0] for x in calls] == ["docinfo", "open", "snapshot", "docinfo"], calls
     calls.clear()
-    other = Window()
+    from PySide6.QtWidgets import QWidget
+
+    other = QWidget()
     other.show()
     other.activateWindow()
     QTest.qWait(50)
@@ -103,20 +118,19 @@ with tempfile.TemporaryDirectory() as tmp:
     QTest.qWait(850)
     assert calls == [] and w.session.document_id == 51
     w.activateWindow()
-    QTest.qWait(50)
-    assert not calls
-    click_canvas()
+    QTest.qWait(320)
+    wait()
     assert w.session.document_id == 52 and w.session.document_state == 159, calls
     assert [j for j, _, _ in calls] == ["docinfo", "snapshot", "docinfo"]
     calls.clear()
-    click_canvas()
-    assert not calls
+    QTest.qWait(850)
+    wait()
+    assert calls and all(job == "docinfo" for job, _, _ in calls)
+    calls.clear()
     w._needs_check = True
     click_canvas()
     assert [j for j, _, _ in calls] == ["docinfo"]
-    print(
-        "PASS no reads on connection, focus or 150 edits; one snapshot on click, unchanged cache reused"
-    )
+    print("PASS inactive for 150 edits, automatic foreground snapshot, repeated metadata only")
     calls.clear()
     import threading
 
@@ -140,7 +154,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert [j for j, _, _ in calls] == ["docinfo"] and w._needs_check
     print("PASS switching back during metadata read prevents snapshot")
     w.activateWindow()
-    QTest.qWait(50)
+    QTest.qWait(250)
+    wait()
     calls.clear()
 
     busy = [True]
@@ -169,6 +184,45 @@ with tempfile.TemporaryDirectory() as tmp:
     QTest.qWait(100)
     wait()
     assert w.session.document_id == 53 and all(j in ("snapshot", "docinfo") for j, _, _ in calls)
+    from PySide6.QtCore import QTimer
+
+    def accept_mask():
+        dlg = app.activeModalWidget()
+        assert dlg.overlay.isChecked()
+        assert dlg.stack.layers[-1].box == (8, 8, 10, 10)
+        assert dlg.stack.layers[-1].mask.getpixel((0, 0)) == 120
+        dlg.accept()
+
+    original_edit = w._edit_regions
+
+    def open_mask(imported):
+        QTimer.singleShot(40, accept_mask)
+        original_edit(imported)
+
+    w._edit_regions = open_mask
+    w.import_mask_btn.trigger()
+    wait()
+    w.activateWindow()
+    QTest.qWait(200)
+    wait()
+    assert w.session.layer_stack and w._sync_timer.isActive()
+    print("PASS mask opens editor and foreground sync resumes")
+    received = []
+    w._edit_regions = lambda imported: received.append(imported)
+    w.import_mask_btn.trigger()
+    wait()
+    assert received[0].size == (64, 90) and received[0].getbbox() == (8, 8, 10, 10)
+    assert received[0].getpixel((8, 8)) == 120 and received[0].getpixel((9, 9)) == 240
+    from photomaster.core.layers import LayerStack, adjust
+
+    w.session.layer_stack = LayerStack((53, 161), (64, 90)).add(
+        Image.new("RGB", (64, 90)), received[0], "test", adjust("Độ sáng", 10)
+    )
+    state.update(history=162)
+    w.import_mask_btn.trigger()
+    wait()
+    assert len(received) == 2 and w.session.layer_stack.identity == (53, 162)
+    print("PASS selection offset, soft mask, layer retained across selection history")
     state.update(id=0, count=0, name="")
     w.btn_grab_ps.click()
     wait()

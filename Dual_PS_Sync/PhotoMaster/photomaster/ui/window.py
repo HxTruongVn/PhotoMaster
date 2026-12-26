@@ -16,9 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from photomaster.core.face_analysis import (
-    _downscale_preview_frame,
     auto_rotation,
-    extract_preview_landmarks,
 )
 from photomaster.core.framing import crop_parameters, render
 from photomaster.core.presets import SPEC_DEFAULT, resolve_preset
@@ -31,17 +29,28 @@ from .controls import SegmentedButtonGroup, UiSignals
 from .theme import THEMES
 
 
-class StudioWindow(QWidget):
+from .edits import EditMixin
+from photomaster.core.resources import compact
+
+
+class StudioWindow(EditMixin, QWidget):
     EXPANDED_WIDTH = 640
 
     def __init__(self):
         super().__init__()
         self.setWindowTitle(window_title(self.local))
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        self.setWindowFlags(
+            Qt.Window
+            | Qt.WindowTitleHint
+            | Qt.WindowSystemMenuHint
+            | Qt.WindowMinMaxButtonsHint
+            | Qt.WindowCloseButtonHint
+        )
         self.setWindowOpacity(1.0)
         self.resize(320, 40)
         self.is_mini = True
-        self.is_adv_show = False
+        self.drafts = {}
+        self.max_revisions, self.max_drafts = (2, 1) if compact() else (5, 3)
         self.current_theme = "Sáng"
         self.save_dir = ""
         self.batch_src_dir = ""
@@ -49,6 +58,9 @@ class StudioWindow(QWidget):
         self._is_closing = False
         self._running = False
 
+        from photomaster.core.portrait_tools import Recipe
+
+        self.recipe = Recipe()
         self.session = EditSession()
         self._editing_mask = False
         self._want_editor = False
@@ -57,6 +69,9 @@ class StudioWindow(QWidget):
         self.ui_signals.call.connect(self._dispatch_call)
         self.ui_signals.delayed_call.connect(self._dispatch_delayed_call)
         self._build_ui()
+        from .display import Display
+
+        self.display = Display(self)
         self._move_to_top_right()
         self._clamp_to_screen()
 
@@ -80,13 +95,27 @@ class StudioWindow(QWidget):
             if not Path(path).is_dir() or not os.access(path, os.W_OK):
                 QMessageBox.warning(self, "Không thể lưu ảnh", "Hãy chọn thư mục có quyền ghi.")
                 return False
-            self.save_dir = path
-            self.drive_combo.setText(path)
+            try:
+                self.preferences.set_folder(path)
+            except OSError as exc:
+                QMessageBox.warning(self, "Không lưu được thư mục", str(exc))
+                return False
             self.preferences.save()
             return True
         return False
 
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if (
+            event.type() == QEvent.ActivationChange
+            and self.isActiveWindow()
+            and hasattr(self, "preferences")
+        ):
+            self.preferences.sync_folder()
+
     def ensure_destination(self):
+        if not self.preferences.sync_folder():
+            return False
         if self.save_dir and Path(self.save_dir).is_dir() and os.access(self.save_dir, os.W_OK):
             return True
         if self.save_dir:
@@ -100,40 +129,6 @@ class StudioWindow(QWidget):
     def queue_history(self, *args):
         if not self.restoring:
             self.history_timer.start(300)
-
-    def record(self):
-        if self.restoring:
-            return
-        state = tuple(s.value() for s in self.sliders) + (
-            self.chk_auto_level.isChecked(),
-            self.session.rotation_overridden,
-        )
-        if not self.session.history or self.session.history[-1] != state:
-            self.session.history.append(state)
-            self.session.history = self.session.history[-60:]
-            self.session.future.clear()
-        self.undo_btn.setEnabled(len(self.session.history) > 1)
-        self.redo_btn.setEnabled(bool(self.session.future))
-
-    def step(self, direction):
-        self.record()
-        if direction < 0 and len(self.session.history) > 1:
-            self.session.future.append(self.session.history.pop())
-        elif direction > 0 and self.session.future:
-            self.session.history.append(self.session.future.pop())
-        else:
-            return
-        state = self.session.history[-1]
-        self.restoring = True
-        self.chk_auto_level.blockSignals(True)
-        self.chk_auto_level.setChecked(state[-2])
-        self.chk_auto_level.blockSignals(False)
-        for ctrl, value in zip(self.sliders, state):
-            ctrl.setValue(value)
-        self.session.rotation_overridden = state[-1]
-        self.restoring = False
-        self.record()
-        self._on_tune_preview_changed()
 
     def apply_style(self):
         self.setStyleSheet(studio_ui.style(THEMES[self.current_theme]))
@@ -152,15 +147,34 @@ class StudioWindow(QWidget):
             painter.end()
             b.setIcon(QIcon(pic))
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "body_box") and not self.is_mini:
+            from PySide6.QtWidgets import QBoxLayout
+
+            compact = event.size().width() < 810
+            self.body_box.setDirection(QBoxLayout.TopToBottom if compact else QBoxLayout.LeftToRight)
+            self.canvas.setMinimumHeight(110 if compact else 200)
+            self.right_scroll.setMinimumHeight(110 if compact else 0)
+            self.right_scroll.setMinimumWidth(0 if compact else 405)
+            self.left.layout().setContentsMargins(*((6, 4, 6, 4) if compact else (12, 14, 12, 12)))
+
     def eventFilter(self, watched, event):
         if watched is self.title_bar:
             if event.type() == QEvent.MouseButtonDblClick and event.button() == Qt.LeftButton:
                 self.cycle_display_state()
                 return True
             if event.type() == QEvent.MouseButtonPress and event.button() == Qt.LeftButton:
+                if not self.is_mini and self.windowHandle() and self.windowHandle().startSystemMove():
+                    self._drag_offset = None
+                    return True
                 self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
                 return True
-            if event.type() == QEvent.MouseMove and event.buttons() & Qt.LeftButton:
+            if (
+                event.type() == QEvent.MouseMove
+                and event.buttons() & Qt.LeftButton
+                and self._drag_offset is not None
+            ):
                 self.move(event.globalPosition().toPoint() - self._drag_offset)
                 return True
         return super().eventFilter(watched, event)
@@ -199,13 +213,6 @@ class StudioWindow(QWidget):
                 gray="#445267", green="#147044", orange="#904200", blue="#075aa5", red="#bc2020"
             )
         self.status.setStyleSheet(f"color: {colors.get(color, color)};")
-        QTimer.singleShot(0, self._refit_height)
-
-    def _max_screen_height(self):
-        screen = QApplication.primaryScreen()
-        if screen is None:
-            return 720
-        return max(480, screen.availableGeometry().height() - 12)
 
     def _refit_height(self):
         if not self.isMaximized():
@@ -235,10 +242,12 @@ class StudioWindow(QWidget):
         self.btn.setStyleSheet(
             f"QPushButton#runButton {{ background: {color}; color: white; font-weight: bold; }}"
         )
-        self.btn_mini_run.setText(text if enabled else "⏳ ...")
+        self.btn_mini_run.setText(
+            ("Dừng" if self._running else "Xuất ảnh  F2") if enabled else "Đang dừng…"
+        )
         self.btn_mini_run.setEnabled(enabled)
         self.btn_mini_run.setStyleSheet(
-            f"QPushButton#runButton {{ background: {color}; color: white; font-weight: bold; }}"
+            f"QPushButton#runButton {{ background: {color}; color: white; font-weight:bold; font-size:14px; padding:3px 8px; }}"
         )
         self.combo_backup.setEnabled(enabled and not self._running)
 
@@ -256,22 +265,9 @@ class StudioWindow(QWidget):
         self.btn_mini_run.setVisible(self.is_mini)
 
     def toggle_mini_ui(self):
-        if self.isMaximized():
-            self.showNormal()
-        if not self.is_mini:
-            self.standard_size = self.size()
-        self.is_mini = not self.is_mini
-        self.is_adv_show = not self.is_mini
-        for ctrl in [self.main_container, self.connection, *self.bar_controls]:
-            ctrl.setVisible(not self.is_mini)
-        self._sync_mini_button()
-        self.btn_main_toggle.setText("" if self.is_mini else "Photo Master")
-        self.layout().activate()
-        if self.is_mini:
-            self.resize(340, 44)
-        else:
-            self.resize(self.standard_size)
-        self._clamp_to_screen()
+        from .display import toggle
+
+        toggle(self)
 
     def reset_button(self):
         self._running = False
@@ -317,20 +313,20 @@ class StudioWindow(QWidget):
     def _on_manual_rot_changed(self, _value):
         self.session.rotation_overridden = True
 
-    def _set_preview_source_frame(self, full_rgb):
-        small_rgb = _downscale_preview_frame(full_rgb, max_side=640)
-        lm_data = extract_preview_landmarks(small_rgb)
-        self.after(0, self._accept_preview, small_rgb, lm_data)
-
     def _accept_preview(self, small_rgb, lm_data):
         if not self.local:
             self._cancel_quick(clear=True)
         self.canvas.adjust(0)
         self.session.preview = small_rgb
+        self.refresh_edits()
         self.session.landmarks = lm_data
         self.session.rotation_overridden = False
         self._apply_auto_rotation_if_enabled(force=False)
+        draft = self.drafts.pop(self.edit_key(), None)
+        if draft:
+            self.restore_edit(draft)
         self.session.history.clear()
+        self.session.future.clear()
         self.record()
         self._on_tune_preview_changed()
 
@@ -374,7 +370,7 @@ class StudioWindow(QWidget):
     def _compute_final_crop_params(self, ui_data=None):
         if ui_data is None:
             ui_data = self._read_controls(preview=True)
-        return crop_parameters(ui_data)
+        return crop_parameters(ui_data, self.session.landmarks)
 
     def _on_tune_preview_changed(self):
         if self.session.preview is None or _APP_CLOSING.is_set():
@@ -383,10 +379,8 @@ class StudioWindow(QWidget):
             return
         if not self.local:
             if self.ps_render.text().startswith("Đang xem"):
-                self.set_status(
-                    "Xem nhanh · Nhấn Xem trước bằng Photoshop để kiểm tra trước khi xuất.", "blue"
-                )
-            self.ps_render.setText("Xem trước bằng Photoshop")
+                self.set_status("Xem nhanh · Nhấn Xem bằng PS để kiểm tra trước khi xuất.", "blue")
+            self.ps_render.setText("Xem bằng PS")
         p = self._compute_final_crop_params()
         info = render_crop_box_preview(
             self.session.preview,
@@ -416,14 +410,20 @@ class StudioWindow(QWidget):
         if valid and c["single_face"]:
             factor = min(1, 640 / max(spec["w"], spec["h"]))
             p["spec"] = {"w": max(1, round(spec["w"] * factor)), "h": max(1, round(spec["h"] * factor))}
-            source = Image.fromarray(rgb)
+            source = (
+                Image.fromarray(rgb)
+                if self.session.layer_preview is None
+                else self.session.layer_preview
+            )
             try:
                 if not self.local:
                     # The PS transform negates the UI angle. Match it in the PIL preview.
                     p["final_rot_deg"] = -p["final_rot_deg"]
                 crop = render(source, source.size, self.session.landmarks, p, (255, 255, 255))
                 if not self.local:
-                    crop = self._quick_composite(source, crop, p)
+                    crop = self._quick_composite(Image.fromarray(rgb), crop, p)
+                elif self.caf_enabled.isChecked():
+                    crop = self._local_draft(source, crop, p)
                 self.canvas.current = pix(np.array(crop))
             except ValueError:
                 valid = False
@@ -450,6 +450,8 @@ class StudioWindow(QWidget):
         )
 
     def sync_preset(self, choice):
+        if self.restoring:
+            return
         spec = self._get_base_preset_spec(choice_text=choice)
         init_dist = int(round(spec["dist"] * 100))
         init_y = int(round(spec["y"] * 100))
@@ -462,8 +464,7 @@ class StudioWindow(QWidget):
         self.sld_y.blockSignals(False)
         self.lbl_dist_val.setText(str(init_dist))
         self.lbl_y_val.setText(str(init_y))
-        self.session.history.clear()
-        self.record()
+        self.queue_history()
         self._on_tune_preview_changed()
 
     def toggle_bg_mode(self, choice):
@@ -471,6 +472,15 @@ class StudioWindow(QWidget):
 
     def toggle_batch_mode(self):
         checked = self.chk_batch.isChecked()
+        if checked:
+            self.single_recipe = self.recipe
+            self.recipe = getattr(self, "folder_recipe", self.recipe)
+        else:
+            self.folder_recipe = self.recipe
+            self.recipe = getattr(self, "single_recipe", type(self.recipe)())
+        self.refresh_edits()
+        self.undo_btn.setEnabled(not checked and len(self.session.history) > 1)
+        self.redo_btn.setEnabled(not checked and bool(self.session.future))
         self.btn_select_batch_dir.setEnabled(checked)
         self.chk_reopen.setEnabled(not checked)
         if checked:
@@ -478,6 +488,47 @@ class StudioWindow(QWidget):
             self.chk_reopen.setChecked(False)
         else:
             self.chk_reopen.setChecked(getattr(self, "_prior_reopen", True))
+
+    def batch_finished(self, report):
+        self._last_report = report
+        self.review_btn.setVisible(bool(report.review))
+        self.review_btn.setText(f"Kiểm tra ({len(report.review)})")
+        self.review_btn.setToolTip(str(report.report))
+        if report.error:
+            QMessageBox.warning(self, "Không ghi đủ báo cáo", report.error)
+        if not self._is_closing and report.done == report.total:
+            self.set_status(
+                f"Đã xuất {report.done - len(report.review)}/{report.total} · Kiểm tra {len(report.review)} · {report.report}",
+                "orange" if report.review else "green",
+            )
+
+    def show_review(self):
+        from PySide6.QtWidgets import QDialog, QVBoxLayout, QListWidget, QLabel
+
+        if self._running or self._preview_grabbing:
+            return
+        report = self._last_report
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Ảnh chờ kiểm tra")
+        dialog.resize(760, 420)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QLabel("Nhấp đúp để mở riêng ảnh gốc."))
+        items = QListWidget()
+        for path, reason in report.review:
+            items.addItem(Path(path).name + "   ·   " + reason)
+        layout.addWidget(items)
+        items.itemDoubleClicked.connect(lambda *_: dialog.accept())
+        layout.addWidget(
+            studio_ui.button("Mở báo cáo CSV", call=lambda: os.startfile(str(report.report)))
+        )
+        if dialog.exec() and items.currentRow() >= 0:
+            path = report.review[items.currentRow()][0]
+            self.chk_batch.setChecked(False)
+            if self.local:
+                self._load_paths([path])
+            else:
+                self.load_active_ps_preview(paths=[path])
+        dialog.deleteLater()
 
     def select_batch_src_dir(self):
         folder = QFileDialog.getExistingDirectory(self, "Chọn thư mục chứa danh sách ảnh gốc cần xử lý")
@@ -494,12 +545,23 @@ class StudioWindow(QWidget):
             dpi = 300
         return {
             **({} if self.local else {k: v.isChecked() for k, v in self.ps_options.items()}),
+            **self.output_dialog.values(),
+            "physical": self.physical.isChecked(),
+            "hair_fit": self.hair_fit.isChecked(),
+            "repair": self.repair.isChecked(),
             "batch_dir": self.batch_src_dir,
+            "auto_regions": self.chk_batch.isChecked() and self.auto_regions.isChecked(),
+            "save_regions": self.save_regions.isChecked(),
+            "strict_regions": self.strict_regions.isChecked(),
+            "recipe": self.recipe,
+            "_sample": getattr(self, "folder_analysis", None) if self.local else None,
             "choice": self.combo.currentText(),
             "target_dpi": dpi,
             "sld_y": self.sld_y.value(),
             "sld_dist": self.sld_dist.value(),
             "chk_cut": self.chk_cut.isChecked(),
+            "caf": self.caf_enabled.isChecked(),
+            "caf_options": dict(self.caf_options),
             "bg_mode": self.bg_mode.currentText(),
             "hex_input": self.hex_input.text(),
             "save_dir": self.save_dir,
@@ -571,11 +633,8 @@ class StudioWindow(QWidget):
             self.session.mask_edit = (
                 None if np.array_equal(dlg.canvas.a, dlg.canvas.base) else (key, dlg.canvas.a.copy())
             )
-            try:
-                self.session.sources.mask(key, Image.fromarray(dlg.canvas.a) if self.session.mask_edit else None, edited=True)
-            except OSError:
-                self.set_status("Đã giữ nét cọ trong RAM, không ghi được tệp tạm.", "orange")
-            self.edit_mask_btn.setText("Sửa vùng chọn ✓" if self.session.mask_edit else "Sửa vùng chọn")
+            self.refresh_edits()
+            self.record()
         finally:
             self._editing_mask = False
             if not self.local:
@@ -587,7 +646,73 @@ class StudioWindow(QWidget):
         else:
             self._ps_preview()
 
+    def _edit_regions(self, imported=None):
+        from photomaster.core.layers import LayerStack
+        from .region_editor import RegionEditor
+
+        if self._running or self._preview_grabbing or self._editing_mask:
+            return
+        key = (
+            self.session.local_identity
+            if self.local
+            else (self.session.document_id, self.session.document_state)
+        )
+        entry = self.session.sources.get(key)
+        if not entry or self.session.preview is None:
+            self.set_status("Mở ảnh hoặc nhấn Lấy từ PS trước khi chỉnh vùng.", "orange")
+            return
+        self._editing_mask = True
+        dlg = None
+        try:
+            source = entry.rgb()
+            if self.session.automatic:
+                source = self.session.automatic.compose(source)
+            stack = self.session.layer_stack or LayerStack(key, source.size)
+            if stack.identity != key:
+                raise ValueError("Ảnh đã thay đổi. Hãy mở lại.")
+            dlg = RegionEditor(self, source, stack)
+            dlg.restore_masks(*self.session.region_masks)
+            if imported is not None:
+                dlg.use_ps_selection(
+                    self.session.automatic.warp_mask(imported) if self.session.automatic else imported
+                )
+            if not dlg.exec():
+                return
+            stack = dlg.stack if dlg.stack.layers else None
+            preview = (
+                dlg.result.resize(self.session.preview.shape[1::-1], Image.Resampling.LANCZOS)
+                if stack or self.session.automatic
+                else None
+            )
+            self.session.layer_stack = stack
+            self.session.region_masks = (dlg.selection, dlg.protected)
+            self.session.layer_preview = preview
+            self.record()
+            self.region_btn.setText(f"Chỉnh vùng ({len(stack.layers)})" if stack else "Chỉnh vùng")
+        except Exception as exc:
+            QMessageBox.warning(self, "Chỉnh vùng", str(exc))
+            return
+        finally:
+            self._editing_mask = False
+            if dlg:
+                dlg.deleteLater()
+            if not self.local:
+                QTimer.singleShot(0, self._resume_quick)
+        self._on_tune_preview_changed()
+
     def _forget_mask(self):
+        self.remember_draft()
+        self.session.history.clear()
+        self.session.future.clear()
+        self.session.analysis = None
+        self.session.automatic = None
+        self.single_recipe = type(self.recipe)()
+        if not self.chk_batch.isChecked():
+            self.recipe = self.single_recipe
+        self.session.layer_stack = self.session.layer_preview = None
+        self.session.region_masks = (None, None)
+        self.session.local_identity = None
+        self.region_btn.setText("Chỉnh vùng")
         self.session.mask_edit = None
         self._want_editor = False
-        self.edit_mask_btn.setText("Sửa vùng chọn")
+        self.refresh_edits()

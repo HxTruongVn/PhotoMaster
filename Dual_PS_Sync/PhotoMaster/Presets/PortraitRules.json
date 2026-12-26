@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "balance": {
+    "strength_pct": 100,
+    "ignore_below_px": 0,
+    "reject_above_span_pct": 25,
+    "max_move_per_side_pct": 7.5
+  },
+  "light": {
+    "mask_min": 151, "min_pixels": 20,
+    "skip_below": 1, "target_min": 158, "target_max": 177,
+    "max_change_pct": 16
+  },
+  "saturation": {
+    "mask_min": 151, "min_pixels": 20,
+    "skip_below": 12, "target_min": 54, "target_max": 78,
+    "max_change_pct": 16
+  },
+  "hair": {
+    "mask_min": 151, "min_pixels": 20,
+    "skip_below": 1, "target_min": 60, "target_max": 255,
+    "max_change_pct": 24
+  },
+  "shirt": {"min_confidence": 0.68},
+  "garment": {"min_confidence": 0.68, "max_margin_pct": 15}
+}

@@ -1,6 +1,5 @@
 """Session-only cache. Publish an entry only after both PNGs are complete."""
 
-import json
 import shutil
 import tempfile
 import threading
@@ -48,27 +47,12 @@ class ImageCache:
         folder = Path(tempfile.mkdtemp(prefix="source-", dir=data_dir()))
         entry = ImageSource(key, folder)
         try:
-            size = image.size
             if png is None:
                 image.save(entry.path, compress_level=1)
             else:
                 shutil.copyfile(png, entry.path)
             image.thumbnail((640, 640), Image.Resampling.LANCZOS)
             image.save(folder / "preview.png", compress_level=1)
-            (folder / "session.json").write_text(
-                json.dumps(
-                    dict(
-                        identity=key,
-                        size=size,
-                        preview=image.size,
-                        color="sRGB",
-                        bits=8,
-                        origin="photoshop" if png else "file",
-                    ),
-                    ensure_ascii=False,
-                ),
-                encoding="utf-8",
-            )
         except Exception:
             shutil.rmtree(folder, ignore_errors=True)
             raise
@@ -79,19 +63,3 @@ class ImageCache:
         if old:
             shutil.rmtree(old.directory, ignore_errors=True)
         return entry
-
-    def mask(self, key, image, edited=False):
-        with self.lock:
-            entry = self.get(key)
-            if not entry:
-                return
-            dest = entry.directory / ("mask_edit.png" if edited else "mask.png")
-            if image is None:
-                dest.unlink(missing_ok=True)
-                return
-            tmp = dest.with_suffix(".part")
-            try:
-                image.convert("L").save(tmp, format="PNG", compress_level=1)
-                tmp.replace(dest)
-            finally:
-                tmp.unlink(missing_ok=True)

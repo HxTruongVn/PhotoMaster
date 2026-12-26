@@ -73,6 +73,7 @@ class SetupTests(unittest.TestCase):
                 "tk.Button",
                 "tk.StringVar",
                 "ttk.Entry",
+                "ttk.Combobox",
                 "ttk.Progressbar",
                 "threading.Thread",
             ]:
@@ -95,11 +96,12 @@ class SetupTests(unittest.TestCase):
             window.action()
             window.choose_bridge.assert_called_once()
             run.assert_not_called()
-            window.plugin_dir = ui.bridge.SOURCE
+            window.sync_bridge = Mock(side_effect=lambda folder, after: after())
+            window.run_job = Mock(side_effect=lambda label, fn, done: done(fn(None)))
+            window.plugin_dir = ui.jobs.bridge.SOURCE
             window.finish(0)
             window.action()
             run.assert_called_once_with("Photoshop")
             self.assertTrue(window.waiting)
-            with patch.object(cfg, "bridge_ready", return_value=True):
-                window.poll()
+            window.dispatch("connected", True)
             self.assertFalse(window.waiting)

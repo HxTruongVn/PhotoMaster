@@ -15,11 +15,11 @@ if exist ".venv\Scripts\python.exe" (
 :wizard
 call :detect
 if defined PM_PY goto launch
-powershell.exe -NoProfile -STA -Command "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms; $note=Get-Content -Raw -Encoding UTF8 -LiteralPath 'tools\python_prompt.txt'; if ([Windows.Forms.MessageBox]::Show($note, 'Photo Master 3.6 - Setup', 'OKCancel', 'Question') -ne 'OK') {exit 2}"
+powershell.exe -NoProfile -STA -Command "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms; $note=Get-Content -Raw -Encoding UTF8 -LiteralPath 'tools\python_prompt.txt'; if ([Windows.Forms.MessageBox]::Show($note, 'Photo Master 4.1 - Setup', 'OKCancel', 'Question') -ne 'OK') {exit 2}"
 if "%errorlevel%"=="2" goto done
 if errorlevel 1 goto failed
 echo Python 3.10-3.12 x64 not found. Installing Python 3.12.10 for this user...
-powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $p=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()+'.exe'); try { $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe' -OutFile $p; $sig=Get-AuthenticodeSignature -LiteralPath $p; if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Python Software Foundation') {throw 'Python signature check failed'}; $proc=Start-Process -FilePath $p -ArgumentList '/quiet InstallAllUsers=0 Include_launcher=1 InstallLauncherAllUsers=0 Include_tcltk=1 Include_test=0 Include_pip=1 PrependPath=0 AssociateFiles=1' -Wait -PassThru; if ($proc.ExitCode -ne 0) {throw ('Installer exit '+$proc.ExitCode)} } finally { Remove-Item -LiteralPath $p -ErrorAction SilentlyContinue }"
+powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $p=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()+'.exe'); try { $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -TimeoutSec 180 -UseBasicParsing 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe' -OutFile $p; $sig=Get-AuthenticodeSignature -LiteralPath $p; if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Python Software Foundation') {throw 'Python signature check failed'}; $proc=Start-Process -FilePath $p -ArgumentList '/quiet InstallAllUsers=0 Include_launcher=1 InstallLauncherAllUsers=0 Include_tcltk=1 Include_test=0 Include_pip=1 PrependPath=0 AssociateFiles=1' -Wait -PassThru; if ($proc.ExitCode -ne 0) {throw ('Installer exit '+$proc.ExitCode)} } finally { Remove-Item -LiteralPath $p -ErrorAction SilentlyContinue }"
 if errorlevel 1 goto failed
 call :detect
 if not defined PM_PY goto failed

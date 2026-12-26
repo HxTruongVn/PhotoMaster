@@ -50,11 +50,23 @@ def write(path, data):
 
 
 def flags(w):
-    common = dict(cut=w.chk_cut, auto_level=w.chk_auto_level, reopen=w.chk_reopen)
+    common = dict(
+        physical=w.physical,
+        hair_fit=w.hair_fit,
+        repair=w.repair,
+        auto_mini=w.auto_mini,
+        auto_regions=w.auto_regions,
+        save_regions=w.save_regions,
+        strict_regions=w.strict_regions,
+        caf=w.caf_enabled,
+        cut=w.chk_cut,
+        auto_level=w.chk_auto_level,
+        reopen=w.chk_reopen,
+    )
     if w.local:
         common.update(studio_edges=w.studio_edges, keep_mask=w.keep_mask)
     else:
-        common.update(w.ps_options)
+        common.update(w.ps_options, close_with_ps=w.close_with_ps)
     return common
 
 
@@ -63,10 +75,12 @@ def capture(w):
     size = w.standard_size if w.is_mini else rect.size()
     state = "mini" if w.is_mini else "maximized" if w.isMaximized() else "standard"
     data = dict(
-        save_dir=w.save_dir,
         window=state,
-        x=rect.x(),
-        y=rect.y(),
+        x=w.standard_pos.x() if w.is_mini else (rect.x() if w.isMaximized() else w.x()),
+        y=w.standard_pos.y() if w.is_mini else (rect.y() if w.isMaximized() else w.y()),
+        mini_inset=w.mini_inset.value(),
+        standard_maximized=w.standard_maximized if w.is_mini else w.isMaximized(),
+        display_mode=w.display_mode.currentData(),
         width=size.width(),
         height=size.height(),
         theme=w.current_theme,
@@ -77,8 +91,10 @@ def capture(w):
         color=w.hex_input.text().strip().lstrip("#"),
         **{key: control.isChecked() for key, control in flags(w).items()},
     )
+    data["delivery"] = w.output_dialog.values()
+    data["caf_options"] = dict(w.caf_options)
     if w.local:
-        data["engine"] = w.cut_engine.currentIndex()
+        data["engine"] = w.cut_engine.currentData()
     for attr in ("dist", "y", "move_x", "rot_tune", "bright_tune", "contrast_tune"):
         if attr == "rot_tune" and data["auto_level"]:
             continue
@@ -87,12 +103,14 @@ def capture(w):
 
 
 def restore_controls(w, data):
-    path = data.get("save_dir")
-    if isinstance(path, str) and "\0" not in path and Path(path).is_absolute():
-        w.save_dir = path
-        w.drive_combo.setText(path)
     w.restoring = True
     try:
+        inset = data.get("mini_inset")
+        if type(inset) is int and 0 <= inset <= 2000:
+            w.mini_inset.setValue(inset)
+        mode = data.get("display_mode")
+        if mode in ("normal", "smart", "always"):
+            w.display_mode.setCurrentIndex(w.display_mode.findData(mode))
         theme = data.get("theme")
         if isinstance(theme, str) and w.theme_combo.findText(theme) >= 0:
             w.theme_combo.setCurrentText(theme)
@@ -113,8 +131,12 @@ def restore_controls(w, data):
         for name, widget in flags(w).items():
             if type(data.get(name)) is bool:
                 widget.setChecked(data[name])
-        if w.local and type(data.get("engine")) is int and 0 <= data["engine"] < w.cut_engine.count():
-            w.cut_engine.setCurrentIndex(data["engine"])
+        from .caf import restore
+
+        restore(w, data.get("caf_options"))
+        w.output_dialog.restore(data.get("delivery"))
+        if w.local and type(data.get("engine")) is int and data["engine"] in range(4):
+            w.cut_engine.setCurrentIndex(max(0, w.cut_engine.findData(data["engine"])))
         color = data.get("color")
         if isinstance(color, str) and re.fullmatch("[a-fA-F0-9]{6}", color):
             w.hex_input.setText(color)
@@ -144,10 +166,11 @@ def restore_window(w, data):
     width, height = data.get("width"), data.get("height")
     if all(type(i) is int and 0 < i < 30000 for i in (width, height)):
         w.resize(min(width, bounds.width()), min(height, bounds.height()))
-    if kind == "mini":
-        w.toggle_mini_ui()
     w.move(point)
     w._clamp_to_screen()
+    if kind == "mini":
+        w.toggle_mini_ui()
+        w.standard_maximized = data.get("standard_maximized") is True
     if kind == "maximized":
         w.setWindowState(w.windowState() | Qt.WindowMaximized)
 
@@ -171,11 +194,41 @@ class Preferences:
         w.start_mode.setCurrentIndex(WINDOWS.index(mode) if mode in WINDOWS else 0)
         data = self.last if w.remember_settings.isChecked() else self.pinned
         restore_controls(w, data)
+        self.shared = self.path.with_name("output.json")
+        self.sync_folder(migrate=True)
         restore_window(w, data)
         w.save_defaults.clicked.connect(self.pin)
         w.settings.finished.connect(self.save)
         w.open_config.clicked.connect(self.open_folder)
         w.open_config.setToolTip(str(self.path))
+
+    def sync_folder(self, migrate=False):
+        try:
+            path = load(self.shared).get("save_dir")
+            if not path and migrate:
+                for local in (False, True):
+                    prefs = load(location(local))
+                    selected = prefs.get("last" if prefs.get("remember", True) else "pinned")
+                    candidate = selected.get("save_dir") if isinstance(selected, dict) else None
+                    if (
+                        isinstance(candidate, str)
+                        and "\0" not in candidate
+                        and Path(candidate).is_absolute()
+                    ):
+                        self.set_folder(candidate)
+                        return
+            if isinstance(path, str) and "\0" not in path and Path(path).is_absolute():
+                self.w.save_dir = path
+                self.w.drive_combo.setText(path)
+        except OSError as exc:
+            self.w.set_status(f"Không đọc được thư mục dùng chung · {exc}", "orange")
+            return False
+        return True
+
+    def set_folder(self, path):
+        write(self.shared, dict(version=1, save_dir=path))
+        self.w.save_dir = path
+        self.w.drive_combo.setText(path)
 
     def save(self, *args):
         w = self.w

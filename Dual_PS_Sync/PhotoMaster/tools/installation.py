@@ -40,7 +40,11 @@ def bridge_ready():
     if not APP_PS.is_file() or not matches(BRIDGE):
         return False
     if bridge_install.CONFIG.exists():
-        return bridge_install.configured() is not None
+        folder = bridge_install.configured()
+        try:
+            return folder is not None and bridge_install.identical(folder)
+        except OSError:
+            return False
     return MANIFEST.is_file()
 
 

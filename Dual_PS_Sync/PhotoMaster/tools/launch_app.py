@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def start(local):
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parents[1]
     env = root / ".venv"
     ready = Path(sys.prefix) == env and os.environ.pop("PM_ENV_READY", "") == str(env)
     if os.name == "nt" and not ready:
@@ -35,7 +35,7 @@ def start(local):
                 pass
         script = "Start_Standalone.cmd" if local else "Start_Photoshop.cmd"
         subprocess.Popen(
-            [os.environ["COMSPEC"], "/d", "/c", script],
+            [os.environ["COMSPEC"], "/d", "/c", "tools\\" + script],
             cwd=str(root),
             creationflags=subprocess.CREATE_NEW_CONSOLE,
         )

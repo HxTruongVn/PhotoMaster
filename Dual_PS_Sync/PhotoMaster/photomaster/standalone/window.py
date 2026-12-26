@@ -53,6 +53,7 @@ class StandaloneWindow(StudioWindow):
             sig.connect(self._schedule_preview)
         self.dpi_input.textChanged.connect(self._schedule_preview)
         from photomaster.ui.preferences import Preferences
+
         self.preferences = Preferences(self)
 
     def _schedule_preview(self, *_):
@@ -63,13 +64,45 @@ class StandaloneWindow(StudioWindow):
         self._preview_timer.stop()
         if not self.session.paths or self._running or self._is_closing:
             return
-        if not self.chk_cut.isChecked():
+        if not self.chk_cut.isChecked() and not self.caf_enabled.isChecked():
             self._want_editor = False
             self._show_plain()
             self.set_status("Ảnh gốc · Đã tắt tách nền", "gray")
             return
-        self.set_status("Đang cập nhật nền ảnh đầu tiên…", "blue")
+        if not self.chk_cut.isChecked():
+            self._want_editor = False
+            self._show_plain()
+            self.set_status("Đang chạy CAF…", "blue")
+        else:
+            self.set_status("Đang cập nhật nền ảnh đầu tiên…", "blue")
         self._preview_timer.start(180)
+
+    def _local_draft(self, source, crop, params):
+        """Reuse the last source matte during a drag, before the worker settles."""
+        from photomaster.caf.core import portrait
+        from photomaster.core.framing import transform_frame
+
+        alpha = None
+        data = dict(preview=True, caf=True, chk_cut=self.chk_cut.isChecked())
+        if data["chk_cut"]:
+            cached = self.renderer.draft_mask
+            if cached is None:
+                return crop
+            identity, edit, layers, engine, repair, mask = cached
+            if (
+                identity != self.session.local_identity
+                or edit is not self.session.mask_edit
+                or layers is not self.session.layer_preview
+                or engine != self.cut_engine.currentData()
+                or repair != self.repair.isChecked()
+            ):
+                return crop
+            alpha = transform_frame(mask, source.size, self.session.landmarks, params, 0)
+            color = background_color(self._read_controls(preview=True))
+            crop = Image.composite(crop, Image.new("RGB", crop.size, color), alpha)
+        return portrait(
+            source, source.size, self.session.landmarks, params, crop, data, lambda: False, alpha
+        )
 
     def _show_plain(self):
         if self.session.preview is not None:
@@ -78,7 +111,8 @@ class StandaloneWindow(StudioWindow):
     def _on_tune_preview_changed(self, *_):
         if self.restoring:
             return
-        self._show_plain()
+        if self.chk_cut.isChecked():
+            self._show_plain()
         self._schedule_preview()
 
     def _launch_preview(self):
@@ -91,7 +125,11 @@ class StandaloneWindow(StudioWindow):
         path = self.session.paths[0]
         try:
             data = self._read_controls()
-            data.update(cut_engine=self.cut_engine.currentIndex(), studio=self.studio_edges.isChecked())
+            data.update(
+                preview=True,
+                cut_engine=self.cut_engine.currentData(),
+                studio=self.studio_edges.isChecked(),
+            )
             color = background_color(data)
         except ValueError as e:
             self._want_editor = False
@@ -133,7 +171,8 @@ class StandaloneWindow(StudioWindow):
                 )
                 self.canvas.update()
                 count = len(self.session.paths)
-                self.set_status(f"Đã xem trước nền · Ảnh 1/{count} · Giữ So sánh để xem gốc", "green")
+                label = "Xem nhanh · CAF nháp" if self.caf_enabled.isChecked() else "Nền"
+                self.set_status(f"{label} · Ảnh 1/{count} · Giữ So sánh để xem gốc", "green")
 
                 if self._want_editor and self.renderer.cache:
                     cache_key, src, mask, _, _ = self.renderer.cache
@@ -148,7 +187,9 @@ class StandaloneWindow(StudioWindow):
             elif error:
                 self._want_editor = False
                 self._show_plain()
-                self.set_status("Chưa tách nền · " + error, "orange")
+                self.set_status(
+                    ("Chưa tách nền · " if self.chk_cut.isChecked() else "CAF · ") + error, "orange"
+                )
         if self._queued_preview:
             self._queued_preview = False
             self._preview_timer.start(1)
@@ -164,6 +205,9 @@ class StandaloneWindow(StudioWindow):
         )
         if not paths:
             return
+        self._load_paths(paths)
+
+    def _load_paths(self, paths):
         self._forget_mask()
         self.session.paths = []
         self._schedule_preview()
@@ -182,13 +226,15 @@ class StandaloneWindow(StudioWindow):
                 entry = self.session.sources.local(paths[0])
                 small = np.array(entry.rgb(preview=True))
                 lm = extract_preview_landmarks(small)
-                self.after(0, self._file_ready, paths, small, lm, "")
+                self.after(0, self._file_ready, paths, small, lm, "", entry.identity)
             except Exception as exc:
                 self.after(0, self._file_ready, paths, None, None, str(exc))
 
         threading.Thread(target=load, daemon=True).start()
 
-    def _file_ready(self, paths, small, lm, error):
+    def _file_ready(self, paths, small, lm, error, identity=None):
+        self.renderer.draft_mask = None
+        self.session.local_identity = identity
         if self._is_closing:
             return
         self._preview_grabbing = False
@@ -231,7 +277,7 @@ class StandaloneWindow(StudioWindow):
         if not self.ensure_destination():
             return
         data["save_dir"] = self.save_dir
-        data["cut_engine"] = self.cut_engine.currentIndex()
+        data["cut_engine"] = self.cut_engine.currentData()
         self._generation += 1
         self._preview_timer.stop()
         self._queued_preview = False
@@ -249,32 +295,69 @@ class StandaloneWindow(StudioWindow):
 
     def _local_worker(self, paths, data, color):
         outputs, errors = [], []
+        report = None
         try:
+            if data.get("folder_mode") and data.get("auto_regions"):
+                from photomaster.core.batch_regions import begin_batch
+
+                self.after(
+                    0, self.set_status, "Chuẩn bị phân vùng · Lần đầu tải khoảng 16 MB…", "blue"
+                )
+                report = data["_regions"] = begin_batch(data)
+                report.total = len(paths)
             for i, path in enumerate(paths, 1):
                 if _stop_requested():
                     break
-                self.after(0, self.set_status, f"Độc lập · {i}/{len(paths)} · {Path(path).name}", "blue")
+                self.after(
+                    0, self.set_status, f"Độc lập · {i}/{len(paths)} · {Path(path).name}", "blue"
+                )
                 try:
+                    if report:
+                        report.start(i, path)
                     out, mask = self.renderer.process(path, data, color, _stop_requested)
                     masks = [mask] if data["keep_mask"] and mask is not None else []
-                    dest = save_jpeg(out, data["save_dir"], path, data["target_dpi"], _stop_requested)
+                    dest = save_jpeg(
+                        out, data["save_dir"], path, data["target_dpi"], _stop_requested
+                    )
                     outputs.append(dest)
+                    from photomaster.core.delivery import additional
+
+                    additional(data, dest, _stop_requested, out)
+                    if report:
+                        report.record(output=dest)
                     if masks:
                         folder = dest.parent / "Masks"
                         try:
                             folder.mkdir(exist_ok=True)
-                            masks[0].save(folder / (dest.stem + ".png"))
+                            with (folder / (dest.stem + ".png")).open("xb") as stream:
+                                masks[0].save(stream, format="PNG")
                         except OSError as exc:
                             errors.append(f"{dest.name} đã lưu JPEG nhưng lỗi ghi mask — {exc}")
                 except InterruptedError:
                     break
                 except Exception as exc:
+                    if report:
+                        report.record(str(exc) or type(exc).__name__)
+                        continue
                     errors.append(f"{Path(path).name} — {exc}")
                     _log_error("Độc lập", errors[-1])
+        except InterruptedError:
+            pass
+        except Exception as exc:
+            errors.append(str(exc))
         finally:
             self.after(
-                0, self._local_done, outputs, errors, len(paths), data["chk_reopen"], _stop_requested()
+                0,
+                self._local_done,
+                outputs,
+                errors,
+                len(paths),
+                data["chk_reopen"],
+                _stop_requested(),
             )
+
+            if report:
+                self.after(0, self.batch_finished, report)
 
     def _local_done(self, outputs, errors, total, reopen, stopped):
         self.reset_button()
@@ -293,7 +376,9 @@ class StandaloneWindow(StudioWindow):
             self.viewer.setWindowFlags(Qt.Window)
             self.viewer.setWindowTitle(outputs[0].name)
             self.viewer.setPixmap(
-                QPixmap(str(outputs[0])).scaled(640, 720, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                QPixmap(str(outputs[0])).scaled(
+                    640, 720, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                )
             )
             self.viewer.show()
 

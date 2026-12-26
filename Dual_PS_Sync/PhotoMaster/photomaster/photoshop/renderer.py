@@ -4,7 +4,7 @@ import json
 import math
 import shutil
 import tempfile
-import time
+from photomaster.core.image_io import output_path
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,6 +40,7 @@ class PhotoshopRenderer:
 
     def process(self, ps, data, source=None, multi=False):
         from .selection import prepare
+        from .portrait import export
 
         preview = data.get("preview", False)
         params = crop_parameters(data)
@@ -49,6 +50,7 @@ class PhotoshopRenderer:
         job = uuid.uuid4().hex
         backup = data_dir() / (job + "_source.png")
         retain = False
+        auto = None
         try:
             # Reuse the exact matte for a new background or export, until PS history changes.
             key = (data.get("expected_id"), data["chk_cut"], data["refine"], data["srgb"])
@@ -105,8 +107,16 @@ class PhotoshopRenderer:
                         frame = np.array(im.convert("RGB"))
                     small = _downscale_preview_frame(frame)
                     lm = extract_preview_landmarks(small)
-                    if not lm or lm["face_count"] != 1:
-                        raise ValueError("Cần đúng một khuôn mặt để căn khung.")
+                    from photomaster.core.body_regions import check_face
+
+                    check_face(lm)
+                    params = crop_parameters(data, lm)
+                    if source and data.get("_regions"):
+                        auto = data["_regions"].process(
+                            Image.fromarray(frame), small, lm, params, photoshop=True
+                        )
+                        if auto:
+                            cfg["regions"] = export(auto, tmp)
                     sh, sw = small.shape[:2]
                     eyes = [(lm[k + "x"] / sw, lm[k + "y"] / sh) for k in ("l", "r")]
                     if math.dist(*[(x * sw, y * sh) for x, y in eyes]) < 8:
@@ -130,11 +140,6 @@ class PhotoshopRenderer:
                                 "Select Subject", "Vùng chọn thiếu hoặc không hợp lệ, dùng MediaPipe"
                             )
                     source_h, source_w = frame.shape[:2]
-                    if data["chk_cut"] and not source:
-                        self.session.sources.mask(
-                            (cfg["expectedId"], meta["state"]),
-                            Image.frombytes("L", (source_w, source_h), mask.read_bytes()),
-                        )
                     del frame
                     if preview:
                         assets = [backup, mask, correction]
@@ -159,6 +164,32 @@ class PhotoshopRenderer:
                     or source.stat().st_size != stamp.st_size
                 ):
                     raise ValueError("Tệp nguồn đã thay đổi khi xử lý.")
+                params = crop_parameters(data, lm)
+                if (
+                    data.get("repair", True)
+                    and data["chk_cut"]
+                    and (source or not self.session.mask_edit)
+                ):
+                    from photomaster.core.segmentation import repair_holes
+
+                    analysis = getattr(self.session, "analysis", None)
+                    regions = (
+                        getattr(data.get("_regions"), "regions", None)
+                        if source
+                        else (
+                            analysis[1]
+                            if analysis and analysis[0] == (data["expected_id"], meta["state"])
+                            else None
+                        )
+                    )
+                    matte = Image.frombytes("L", (source_w, source_h), mask.read_bytes())
+                    pw, ph = (source_w, source_h)
+                    factor = min(1, 640 / max(pw, ph))
+                    mask.write_bytes(
+                        repair_holes(
+                            matte, lm, (max(1, round(pw * factor)), max(1, round(ph * factor))), regions
+                        ).tobytes()
+                    )
                 if data["chk_cut"] and not source:
                     identity = (data["expected_id"], meta["state"])
                     if data.get("edit_mask"):
@@ -173,6 +204,20 @@ class PhotoshopRenderer:
                             raise ValueError("Ảnh PS đã đổi. Nhấn Lấy từ PS rồi sửa lại vùng chọn.")
                         mask.write_bytes(memoryview(edited))
                         engine += " · Đã sửa tay"
+                stack = self.session.combined() if not source else None
+                if stack:
+                    if stack.identity != (data["expected_id"], meta["state"]) or stack.size != (
+                        source_w,
+                        source_h,
+                    ):
+                        raise ValueError("Ảnh PS đã đổi. Hãy lấy lại ảnh.")
+                    if not data["srgb"]:
+                        raise ValueError("Bật sRGB để khớp màu các lớp chỉnh vùng.")
+                    cfg["regions"] = export(stack, tmp)
+                active = auto if source else stack
+                if active and (active.warp or active.extension is not None) and data["chk_cut"]:
+                    matte = Image.frombytes("L", (source_w, source_h), mask.read_bytes())
+                    mask.write_bytes(active.subject_mask(matte).tobytes())
                 rotation = data["rot_tune"]
                 if data["auto_level"] and not data["manual_rot_override"]:
                     rotation = auto_rotation(lm)
@@ -196,21 +241,32 @@ class PhotoshopRenderer:
                     contrast=data["contrast_tune"],
                     bgType=1,
                     hexColor=bytes(color).hex(),
-                    caf=data["caf"] and not data["chk_cut"],
+                    caf=data["caf"],
                     sharp=data["sharp"],
                     psd=data["psd"],
                     previewPath=str(proof) if preview else "",
-                    reopen=not multi and data["chk_reopen"],
-                    keep=not multi and not data["chk_reopen"],
-                    folder=str(
-                        Path(data["save_dir"]).resolve()
-                        / time.strftime("%Y")
-                        / time.strftime("thang %m")
-                    ),
-                    base=time.strftime("%d-%Hh%Mm%S") + "_PM_" + job[:12],
+                    reopen=not preview and not multi and data["chk_reopen"],
+                    keep=not preview and not multi and not data["chk_reopen"],
                 )
-                result = ps.run_pipeline("render_" + job, ["PORTRAIT"], cfg, timeout=180)
+                if cfg["caf"]:
+                    from photomaster.caf.photoshop import prepare as prepare_caf
+
+                    prepare_caf(ps, cfg, data, tmp, _stop_requested)
+                    if source and (
+                        source.stat().st_mtime_ns != stamp.st_mtime_ns
+                        or source.stat().st_size != stamp.st_size
+                    ):
+                        raise ValueError("Ảnh nguồn thay đổi khi chạy CAF.")
                 if preview:
+                    cfg.update(folder="", base="")
+                    result = ps.run_pipeline("render_" + job, ["PORTRAIT"], cfg, timeout=180)
+                else:
+                    with output_path(data["save_dir"], standalone=False) as dest:
+                        cfg.update(folder=str(dest.parent), base=dest.stem)
+                        result = ps.run_pipeline("render_" + job, ["PORTRAIT"], cfg, timeout=180)
+                if preview:
+                    if not proof.is_file():
+                        raise RuntimeError("Bridge chưa trả ảnh xem trước PNG. Kiểm tra nhật ký Bridge.")
                     with Image.open(proof) as im:
                         im.thumbnail((1800, 1800), Image.Resampling.LANCZOS)
                         rgb = im.convert("RGB")
@@ -218,6 +274,9 @@ class PhotoshopRenderer:
                     return PhotoshopResult(engine, preview=rgb)
                 if not result:
                     raise RuntimeError("Photoshop không trả về đường dẫn JPEG.")
+                from photomaster.core.delivery import additional
+
+                additional(data, result, _stop_requested)
                 retain = not multi
                 return PhotoshopResult(engine, jpeg=result, backup=str(backup) if retain else "")
         finally:

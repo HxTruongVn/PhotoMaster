@@ -4,12 +4,12 @@ import math
 
 from PIL import Image
 
-from .presets import resolve_preset
+from .presets import output_spec
 
 
-def crop_parameters(data):
-    return dict(
-        spec=resolve_preset(data["choice"], data["target_dpi"]),
+def crop_parameters(data, lm=None):
+    p = dict(
+        spec=output_spec(data),
         final_dist_pc=max(0.05, data["sld_dist"] / 100),
         final_eye_y_pc=max(0.05, min(0.95, 1 - data["sld_y"] / 100)),
         final_dx_norm=data.get("move_x", 0) / 100,
@@ -17,6 +17,20 @@ def crop_parameters(data):
         final_bright=data.get("bright_tune", 0),
         final_contrast=data.get("contrast_tune", 0),
     )
+
+    if data.get("hair_fit") and lm and lm.get("hair_top") is not None:
+        span = math.hypot(lm["rx"] - lm["lx"], lm["ry"] - lm["ly"])
+        eye = (lm["ly"] + lm["ry"]) * 0.5
+        spec = p["spec"]
+        if span >= 8 and spec["h"] > 0 and spec["w"] > 0:
+            ratio = spec["w"] / spec["h"]
+            # Reserve 10% above visible hair, at least 8% below the chin.
+            needed = lm["chin_y"] - lm["hair_top"]
+            if needed > 0:
+                p["final_dist_pc"] = min(p["final_dist_pc"], 0.82 * span / (needed * ratio))
+                height = span / (ratio * p["final_dist_pc"])
+                p["final_eye_y_pc"] = 0.10 + (eye - lm["hair_top"]) / height
+    return p
 
 
 def background_color(data):

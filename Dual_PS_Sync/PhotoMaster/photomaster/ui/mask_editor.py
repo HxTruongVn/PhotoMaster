@@ -55,7 +55,10 @@ class MaskCanvas(QWidget):
     def compose(self, x, y, r, b):
         reg = np.s_[y:b, x:r]
         a = self.a[reg][..., None].astype(np.uint16)
-        if self.mode == 2:
+        if self.mode == 4:
+            t = a // 2
+            self.view[reg] = (self.src[reg] * (255 - t) + self.bg * t + 127) // 255
+        elif self.mode == 2:
             self.view[reg] = a
         elif self.mode == 3:
             self.view[reg] = self.src[reg]
@@ -213,10 +216,10 @@ class MaskCanvas(QWidget):
 
 
 class MaskEditor(QDialog):
-    def __init__(self, owner, rgb, alpha, color, edited=None):
+    def __init__(self, owner, rgb, alpha, color, edited=None, region=False):
         super().__init__(owner)
         self.setWindowTitle("Photo Master  •  Sửa vùng chọn")
-        self.setWindowFlags(self.windowFlags() | Qt.WindowMaximizeButtonHint | Qt.WindowStaysOnTopHint)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowMaximizeButtonHint)
         self.resize(980, 720)
         self.setStyleSheet("""
           QDialog {background:#edf1f6} QLabel {color:#26364b;background:transparent}
@@ -240,19 +243,27 @@ class MaskEditor(QDialog):
             return b
 
         group = QButtonGroup(self)
-        for label, add in [("+ Giữ lại", True), ("− Xóa nền", False)]:
+        for label, add in (
+            [("+ Tô", True), ("− Bớt", False)] if region else [("+ Giữ lại", True), ("− Xóa nền", False)]
+        ):
             b = button(bar, label, lambda value=add: setattr(canvas, "add", value))
             group.addButton(b)
             b.setCheckable(True)
             b.setChecked(add)
         self.mode = QComboBox()
         self.mode.addItems(["Nền đã chọn", "Phủ đỏ vùng xóa", "Mặt nạ trắng đen", "Ảnh gốc · chỉ xem"])
-        self.mode.currentIndexChanged.connect(canvas.refresh)
+        if region:
+            self.mode.clear()
+            self.mode.addItems(["Phủ đỏ vùng tô", "Mặt nạ trắng đen", "Ảnh · chỉ xem"])
+            self.mode.currentIndexChanged.connect(lambda i: canvas.refresh((4, 2, 3)[i]))
+            canvas.refresh(4)
+        else:
+            self.mode.currentIndexChanged.connect(canvas.refresh)
         bar.addWidget(self.mode)
         bar.addStretch()
         button(bar, "Hoàn tác", canvas.step)
         button(bar, "Làm lại", lambda: canvas.step(True))
-        button(bar, "Về mask AI", canvas.reset)
+        button(bar, "Xóa vùng tô" if region else "Về mask AI", canvas.reset)
         button(bar, "Vừa khung", canvas.fit)
         tools = QHBoxLayout()
         layout.addLayout(tools)

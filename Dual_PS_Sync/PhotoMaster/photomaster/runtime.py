@@ -7,10 +7,13 @@ from pathlib import Path
 
 _APP_CLOSING = threading.Event()
 _CANCEL_RUN = threading.Event()
+_JOB = threading.local()
+_ABANDONED = threading.Event()
 
 
 def _stop_requested():
-    return _APP_CLOSING.is_set() or _CANCEL_RUN.is_set()
+    token = getattr(_JOB, "cancel", None)
+    return _APP_CLOSING.is_set() or _CANCEL_RUN.is_set() or (token is not None and token.is_set())
 
 
 @lru_cache(maxsize=1)

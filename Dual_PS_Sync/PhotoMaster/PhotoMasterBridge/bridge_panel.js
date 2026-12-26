@@ -8,10 +8,14 @@ const {getExistingEntry,fileExists}=require("./file_access.js");
 const {activeInfo,UXP_LIB,expandPlan}=require("./portrait_pipeline.js")(addLog);
 const STORAGE_PY_KEY = "pm_python_path_v1"; // tương thích đường dẫn cũ
 const STORAGE_PY_TOKEN_KEY = "pm_python_token_v2";
-const STORAGE_TOOLS_KEY = "pm_python_tools_v1";
 
 let ws = null;
 let reconnectTimer = null;
+let connectTimer = null;
+let heartbeatTimer = null;
+let canPing = false;
+let waitingPong = false;
+let runPending = false;
 const loadedAt = Date.now();
 let autoPending = true;
 let fastUntil = 0;
@@ -40,6 +44,7 @@ const diagPythonEl = document.getElementById("diagPython");
 const diagLogEl = document.getElementById("diagLog");
 const diagLines = [];
 let currentJob = "";
+let currentRequest = null;
 let lastError = "";
 
 function addLog(message, level = "info") {
@@ -125,8 +130,8 @@ async function pickPythonEntry(primary=false) {
 }
 async function launchPythonTool(forcePick=false, automatic=false) {
   autoPending = false;
+  if (!forcePick && isWsOpen()) { runOrCheck(); return; }
   if (isLaunchingPy) return;
-  if (!forcePick && isWsOpen()) { sendJson({type:"trigger_run"}); return; }
   isLaunchingPy=true;
   try {
     let entry=forcePick?null:await getMainPythonEntry();
@@ -160,65 +165,8 @@ async function launchPythonTool(forcePick=false, automatic=false) {
   } catch(err) { setUi("","Lỗi mở Photo Master",err.message||String(err)); addLog("Không mở được chương trình chính: "+(err.message||err),"error"); }
   finally { setTimeout(()=>{isLaunchingPy=false;},1200); }
 }
-if (btnLaunchPy) btnLaunchPy.addEventListener("click",()=>{
-  if(isWsOpen()){addLog("Người dùng bấm Chạy; gửi trigger_run tới Python");sendJson({type:"trigger_run"});setUi("busy","Đã gửi lệnh chạy","Đang chờ ứng dụng xác nhận");}
-  else launchPythonTool(false);
-});
+if (btnLaunchPy) btnLaunchPy.addEventListener("click",()=>launchPythonTool(false));
 if (btnPickPy) btnPickPy.addEventListener("click",()=>launchPythonTool(true));
-
-// Danh sách file Python mở rộng. Mỗi mục tự sinh một nút chạy trong panel.
-function readPythonTools(){try{const v=JSON.parse(localStorage.getItem(STORAGE_TOOLS_KEY)||"[]");return Array.isArray(v)?v.filter(x=>x&&typeof x==="object"):[];}catch(_){return [];}}
-function writePythonTools(items){try{localStorage.setItem(STORAGE_TOOLS_KEY,JSON.stringify(items));return true;}catch(e){addLog("Không lưu được danh sách công cụ: "+(e.message||e),"error");return false;}}
-function makeToolId(){return "pytool_"+Date.now()+"_"+Math.floor(Math.random()*100000);}
-async function saveToolEntry(entry,oldItem=null){
-  const token=await fs.createPersistentToken(entry);
-  const item=oldItem||{id:makeToolId(),name:entry.name||"Python tool"};
-  item.path=entry.nativePath;item.token=token;item.fileName=entry.name||item.fileName||"script.py";
-  return item;
-}
-async function resolveToolEntry(tool){
-  if(tool.token){try{const e=await fs.getEntryForPersistentToken(tool.token);if(e&&e.isFile)return e;}catch(_){}}
-  if(tool.path){try{const e=await getExistingEntry(tool.path);if(e&&e.isFile)return e;}catch(_){}}
-  return null;
-}
-function renderPythonTools(){
-  const host=document.getElementById("pythonToolsList");if(!host)return;host.textContent="";
-  const tools=readPythonTools();
-  if(!tools.length){const empty=document.createElement("div");empty.className="tools-empty";empty.textContent="Chưa có công cụ bổ sung. Chọn + Thêm file để tạo nút chạy.";host.appendChild(empty);return;}
-  for(const tool of tools){
-    const row=document.createElement("div");row.className="tool-row";row.dataset.toolId=tool.id;
-    const name=document.createElement("input");name.className="tool-name";name.type="text";name.value=tool.name||tool.fileName||"Python tool";name.title="Tên hiển thị";
-    const file=document.createElement("div");file.className="tool-file";file.textContent=tool.fileName||tool.path||"Chưa có đường dẫn";
-    const actions=document.createElement("div");actions.className="tool-actions";
-    for(const [action,label,cls] of [["run","▶ Chạy","tool-run"],["rename","Lưu tên",""],["replace","Đổi file",""],["remove","Xóa","tool-remove"]]){const b=document.createElement("button");b.type="button";b.dataset.action=action;b.textContent=label;if(cls)b.className=cls;actions.appendChild(b);}
-    row.appendChild(name);row.appendChild(file);row.appendChild(actions);host.appendChild(row);
-  }
-}
-async function addPythonTool(){
-  try{const entry=await pickPythonEntry();if(!entry)return;const item=await saveToolEntry(entry);const tools=readPythonTools();tools.push(item);if(writePythonTools(tools)){renderPythonTools();addLog("Đã thêm công cụ Python: "+item.fileName);}}
-  catch(e){addLog("Không thêm được file Python: "+(e.message||e),"error");}
-}
-const btnAddPythonTool=document.getElementById("btnAddPythonTool");
-if(btnAddPythonTool)btnAddPythonTool.addEventListener("click",addPythonTool);
-const pythonToolsList=document.getElementById("pythonToolsList");
-if(pythonToolsList)pythonToolsList.addEventListener("click",async(event)=>{
-  const button=event.target&&event.target.closest?event.target.closest("button[data-action]"):null;if(!button)return;
-  const row=button.closest(".tool-row");if(!row)return;
-  const tools=readPythonTools();const index=tools.findIndex(x=>x.id===row.dataset.toolId);if(index<0)return;
-  const tool=tools[index];const nameInput=row.querySelector(".tool-name");
-  if(button.dataset.action==="run"){
-    try{const entry=await resolveToolEntry(tool);if(!entry){row.querySelector(".tool-file").textContent="Không tìm thấy file — hãy chọn Đổi file";addLog("Không tìm thấy file công cụ: "+(tool.fileName||tool.name),"warn");return;}
-      await shell.openPath(entry.nativePath.replace(/\//g,"\\"));addLog("Đã yêu cầu Windows mở công cụ: "+entry.nativePath);
-    }catch(e){addLog("Lỗi chạy công cụ: "+(e.message||e),"error");}
-  }else if(button.dataset.action==="rename"){
-    const name=String(nameInput.value||"").trim();if(!name){addLog("Tên công cụ không được để trống","warn");return;}tools[index].name=name;if(writePythonTools(tools)){renderPythonTools();addLog("Đã đổi tên công cụ: "+name);}
-  }else if(button.dataset.action==="replace"){
-    try{const entry=await pickPythonEntry();if(!entry)return;tools[index]=await saveToolEntry(entry,tools[index]);if(writePythonTools(tools)){renderPythonTools();addLog("Đã cập nhật file công cụ: "+entry.name);}}
-    catch(e){addLog("Không thay được file công cụ: "+(e.message||e),"error");}
-  }else if(button.dataset.action==="remove"){
-    tools.splice(index,1);if(writePythonTools(tools)){renderPythonTools();addLog("Đã gỡ công cụ khỏi UXP; file trên máy không bị xóa");}
-  }
-});
 
 async function runDiagnostics() {
   addLog("Bắt đầu kiểm tra chẩn đoán");
@@ -305,8 +253,10 @@ function sendJson(obj) {
 
 async function handleRunPipeline(msg) {
   const { reqId, jobId, items, config } = msg;
+  const owner = ws;
   abortRequested = false;
   currentJob = jobId;
+  currentRequest = reqId;
   addLog(`Bắt đầu job ${jobId}; các bước: ${(items || []).join(", ")}`);
   setUi("busy", "Đang chạy: " + jobId, "Khởi tạo...");
 
@@ -322,7 +272,7 @@ async function handleRunPipeline(msg) {
 
         if (config && config.expectedId && activeInfo().id !== config.expectedId)
           throw new Error("Tab Photoshop đã thay đổi. Hãy lấy lại ảnh trước khi chạy.");
-        if (!items.every(i=>["BACKUP","PORTRAIT","open_src","require_doc","doc_info"].includes(i)))
+        if (!items.every(i=>["BACKUP","PORTRAIT","open_src","require_doc","doc_info","read_selection"].includes(i)))
           throw Error("Cần bản Photo Master tương thích");
         const plan = expandPlan(items);
         const ctx = {
@@ -358,12 +308,16 @@ async function handleRunPipeline(msg) {
     );
 
     currentJob = "";
+    currentRequest = null;
+    if (owner !== ws) return;
     addLog(`Hoàn tất job ${jobId}`);
     setUi("ok", "Đã kết nối Photo Master", "Hoàn tất: " + jobId);
     sendJson({ type: "done", reqId, ok: true, result: finalResult });
   } catch (err) {
     const isAborted = String(err.message).includes("__USER_ABORTED__");
     currentJob = "";
+    currentRequest = null;
+    if (owner !== ws) return;
     lastError = isAborted ? "" : (err.message || String(err));
     addLog(`${isAborted ? "Đã hủy" : "Lỗi job " + jobId}: ${err.message || err}`, isAborted ? "warn" : "error");
     setUi(
@@ -388,6 +342,62 @@ function clearReconnectTimer() {
   }
 }
 
+function clearHealthTimers() {
+  if (connectTimer !== null) clearTimeout(connectTimer);
+  if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
+  connectTimer = heartbeatTimer = null;
+  canPing = waitingPong = false;
+}
+
+function lost(socket, reason) {
+  if (socket !== ws) return;
+  ws = null;
+  clearHealthTimers();
+  if (currentJob) abortRequested = true;
+  try { socket.close(); } catch (_) {}
+  addLog(reason,"warn");
+  const requested = runPending;
+  runPending = false;
+  if (autoPending || requested) {
+    const start = requested ? launchPythonTool(false) : tryStartup();
+    start.finally(()=>{ if (!ws) scheduleReconnect("Đang chờ ứng dụng"); });
+  } else {
+    scheduleReconnect(reason);
+  }
+}
+
+function schedulePing(socket) {
+  if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
+  heartbeatTimer = setTimeout(()=>ping(socket), 5000);
+}
+
+function ping(socket) {
+  if (ws !== socket || !canPing || waitingPong) return;
+  if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
+  if (currentJob && !runPending) { schedulePing(socket); return; }
+  waitingPong = true;
+  heartbeatTimer = setTimeout(()=>{
+    if (ws === socket && waitingPong) lost(socket,"Photo Master không phản hồi");
+  }, 3000);
+  try { socket.send(JSON.stringify({type:"ping"})); }
+  catch (_) { lost(socket,"Mất kết nối Photo Master"); }
+}
+
+function runOrCheck() {
+  if (!isWsOpen()) return;
+  runPending = true;
+  if (canPing) { ping(ws); return; }
+  triggerRun();
+}
+
+function triggerRun() {
+  try {
+    ws.send(JSON.stringify({type:"trigger_run"}));
+    runPending = false;
+    setUi("busy","Đã gửi lệnh chạy","Đang chờ ứng dụng xác nhận");
+  } catch (_) { lost(ws,"Không gửi được lệnh chạy"); }
+}
+
 function connectWs() {
   clearReconnectTimer();
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
@@ -403,13 +413,20 @@ function connectWs() {
     return;
   }
   ws = socketObj;
+  clearHealthTimers();
+  connectTimer = setTimeout(()=>{
+    if (ws === socketObj) lost(socketObj,"Quá hạn kết nối");
+  }, 3500);
 
   socketObj.onopen = () => {
     if (ws !== socketObj) return;
+    clearTimeout(connectTimer);
+    connectTimer = null;
     reconnectAttempts = 0;
     autoPending = false;
     fastUntil = 0;
-    sendJson({type:"bridge_ready"});
+    try { sendJson({type:"bridge_ready"}); }
+    catch (_) { lost(socketObj,"Lỗi xác nhận kết nối"); return; }
     addLog("Đã kết nối Photo Master sau " + (Date.now()-loadedAt) + " ms kể từ khi nạp plugin");
     setUi("ok", "Đã kết nối Photo Master", "Nhấn F2 trong Ps hoặc bấm nút để chạy");
   };
@@ -422,7 +439,15 @@ function connectWs() {
     } catch (_) {
       return;
     }
+    if (msg.type === "pong" && waitingPong) {
+      waitingPong = false;
+      schedulePing(socketObj);
+      if (runPending) triggerRun();
+      return;
+    }
     if (msg.type === "sync_path" && msg.pyPath) {
+      canPing = msg.heartbeat === true;
+      if (canPing) schedulePing(socketObj);
       // A connection identifies the running copy. Only a user pick may change
       // the executable that this panel launches on the next Photoshop startup.
       const saved = getSavedPyPath();
@@ -433,6 +458,7 @@ function connectWs() {
       updatePyPathLabel(msg.pyPath);
       addLog(`Đã đồng bộ đường dẫn ứng dụng: ${msg.pyPath}`);
     } else if (msg.type === "abort") {
+      if (!currentJob || (msg.reqId && msg.reqId !== currentRequest)) return;
       abortRequested = true;
       addLog("Python yêu cầu hủy pipeline UXP", "warn");
       setUi("busy", "Đã kết nối Photo Master", "Đang hủy thao tác...");
@@ -451,22 +477,8 @@ function connectWs() {
     }
   };
 
-  socketObj.onclose = () => {
-    if (ws !== socketObj) return;
-    ws = null;
-    if (autoPending) {
-      tryStartup().finally(() => { if (!ws) scheduleReconnect("Đang chờ ứng dụng"); });
-      return;
-    }
-    addLog("WebSocket đã đóng; sẽ thử kết nối lại", "warn");
-    scheduleReconnect("Chưa thấy ứng dụng lắng nghe trên cổng 8765");
-  };
-
-  socketObj.onerror = () => {
-    try {
-      socketObj.close();
-    } catch (_) {}
-  };
+  socketObj.onclose = () => lost(socketObj,"Kết nối đã đóng");
+  socketObj.onerror = () => lost(socketObj,"Lỗi kết nối với Photo Master");
 }
 
 function scheduleReconnect(reason) {
@@ -484,17 +496,16 @@ if (btnReconnect) {
   btnReconnect.addEventListener("click", () => {
     reconnectAttempts = 0;
     clearReconnectTimer();
-    if (ws) {
-      try {
-        ws.close();
-      } catch (_) {}
-      ws = null;
-    }
+    const old = ws;
+    ws = null;
+    runPending = false;
+    clearHealthTimers();
+    if (currentJob) abortRequested = true;
+    if (old) { try { old.close(); } catch (_) {} }
     connectWs();
   });
 }
 
 updatePyPathLabel(getSavedPyPath());
-renderPythonTools();
 addLog(`Panel khởi tạo; endpoint ${WS_URL}`);
 connectWs();

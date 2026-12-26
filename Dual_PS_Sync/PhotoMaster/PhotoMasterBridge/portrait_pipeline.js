@@ -70,24 +70,31 @@ module.exports=function createPipeline(addLog) {
     return raster;
   }
 
-  async function fillMargins(doc,subject) {
-    const layer = await rasterCopy(subject,"PM · Lấp mép");
-    await play([{_obj:"set",_target:[{_ref:"channel",_property:"selection"}],
-                 to:{_ref:"channel",_enum:"channel",_value:"transparencyEnum"}}]);
-    if (doc.selection.solid && doc.selection.bounds && doc.selection.bounds.left===0 &&
-        doc.selection.bounds.top===0 && doc.selection.bounds.right===doc.width &&
-        doc.selection.bounds.bottom===doc.height) {
+  async function cafLayer(doc,c,check) {
+    check();
+    const layer=await doc.createLayer({name:"PM · CAF"});
+    const write=imageData=>imaging.putPixels({
+      documentID:doc.id,layerID:layer.id,imageData,replace:true});
+    if (c.cafSelection) {
+      // Use the current composite, including edits. Only the new raster layer is filled.
+      const data=await readArea(doc,{left:0,top:0,right:doc.width,bottom:doc.height});
+      try { await write(data); } finally { data.dispose(); }
+      await selectLayerRgb(layer.id);
+      await pixels(c.cafSelection,doc,1,imageData=>imaging.putSelection({
+        documentID:doc.id,imageData,replace:true}));
+      if (!doc.selection.bounds) throw Error("Mask CAF trống");
+      check();
+      await play([{_obj:"fill",using:{_enum:"fillContents",_value:"contentAware"},
+        opacity:{_unit:"percentUnit",_value:100},mode:{_enum:"blendMode",_value:"normal"},colorAdaptation:true}]);
       await doc.selection.deselect();
-      await layer.delete();
-      return;
+    } else {
+      await pixels(c.cafPatch,doc,3,write);
     }
-    await doc.selection.inverse();
-    if (!doc.selection.bounds) { await layer.delete(); return; }
-    await doc.selection.expand(2);
-    await play([{_obj:"fill",using:{_enum:"fillContents",_value:"contentAware"},
-      opacity:{_unit:"percentUnit",_value:100},mode:{_enum:"blendMode",_value:"normal"},colorAdaptation:true}]);
-    await doc.selection.deselect();
-    await layer.move(subject,constants.ElementPlacement.PLACEAFTER);
+    check();
+    await pixels(c.cafBlend,doc,1,imageData=>imaging.putSelection({
+      documentID:doc.id,imageData,replace:true}));
+    await selectLayerRgb(layer.id);
+    await maskSelection(doc);
   }
 
   async function sharpenEyes(doc,subject,c) {
@@ -109,6 +116,156 @@ module.exports=function createPipeline(addLog) {
     await selectLayerRgb(layer.id);
   }
 
+  // The application provides intent and alpha, never arbitrary action descriptors.
+  async function nativeAdjustment(doc,item,loadSelection) {
+    const amount=item.amount;
+    if (!Number.isInteger(amount) || Math.abs(amount)>100)
+      throw Error("Mức chỉnh vùng ngoài giới hạn");
+    let type;
+    if (item.operation==="exposureCurve") {
+      const gain=1+amount/100;
+      const point=(horizontal,vertical)=>({_obj:"paint",horizontal,vertical});
+      const curve=[point(0,0)];
+      if (gain>1) curve.push(point(Math.round(255/gain),255));
+      curve.push(point(255,Math.round(255*Math.min(1,gain))));
+      type={_obj:"curves",presetKind:{_enum:"presetKindType",_value:"presetKindCustom"},
+        adjustment:[{_obj:"curvesAdjustment",channel:{_ref:"channel",_enum:"channel",_value:"composite"},curve}]};
+    } else if (item.operation==="saturation") {
+      type={_obj:"hueSaturation",presetKind:{_enum:"presetKindType",_value:"presetKindCustom"},
+        colorize:false,adjustment:[{_obj:"hueSatAdjustmentV2",hue:0,saturation:amount,lightness:0}]};
+    } else throw Error("Không hỗ trợ mục tiêu chỉnh vùng");
+    await loadSelection();
+    await play([{_obj:"make",_target:[{_ref:"adjustmentLayer"}],
+      using:{_obj:"adjustmentLayer",name:"PM · "+item.name,type}}]);
+    const layer=doc.activeLayers[0];
+    const getMask=async()=> (await play([{_obj:"get",_target:[
+      {_property:"hasUserMask"},{_ref:"layer",_id:layer.id}]}]))[0].hasUserMask;
+    // The default Photoshop preference creates the mask from the selection.
+    if (!(await getMask())) {
+      await loadSelection();
+      await maskSelection(doc);
+      if (!(await getMask())) throw Error("Không tạo được mask cho "+item.name);
+    } else {
+      await doc.selection.deselect();
+    }
+    return layer;
+  }
+
+  async function readArea(doc,sourceBounds,layerID) {
+    const request={documentID:doc.id,sourceBounds,componentSize:8,
+      colorSpace:"RGB",colorProfile:srgb,applyAlpha:true};
+    if (layerID!=null) request.layerID=layerID;
+    const {imageData}=await imaging.getPixels(request);
+    if (imageData.components!==3 || imageData.width!==sourceBounds.right-sourceBounds.left ||
+        imageData.height!==sourceBounds.bottom-sourceBounds.top) {
+      imageData.dispose();
+      throw Error("Không đọc đủ điểm ảnh từ Photoshop");
+    }
+    return imageData;
+  }
+
+  async function blurRegion(doc,layer,item) {
+    if (!Number.isInteger(item.amount) || item.amount<1 || item.amount>100)
+      throw Error("Bán kính làm mịn không hợp lệ");
+    const pad=3*Math.ceil(item.amount/10);
+    const left=Math.max(0,item.left-pad),top=Math.max(0,item.top-pad);
+    const imageData=await readArea(doc,{left,top,right:Math.min(doc.width,item.left+item.width+pad),
+      bottom:Math.min(doc.height,item.top+item.height+pad)});
+    try {
+      await imaging.putPixels({documentID:doc.id,layerID:layer.id,imageData,targetBounds:{left,top},replace:true});
+    } finally { imageData.dispose(); }
+    await selectLayerRgb(layer.id);
+    await play([{_obj:"gaussianBlur",radius:{_unit:"pixelsUnit",_value:item.amount/10}}]);
+  }
+
+  // Inverse displacement comes from Python, source RGB comes from Photoshop itself.
+  // Read and paint strips so a large document does not require a full-size JS frame.
+  async function warpShoulders(doc,base,layer,item,check) {
+    const {gridWidth:w,gridHeight:h,left,top,width,height}=item;
+    if (![w,h].every(n=>Number.isInteger(n)&&n>0&&n<=2048)) throw Error("Sai lưới vai");
+    const raw=await (await getExistingEntry(item.grid)).read({format:binary});
+    if (raw.byteLength!==8*w*h) throw Error("Thiếu dữ liệu lưới vai");
+    const field=new Float32Array(raw);
+    const sx=doc.width/w, sy=doc.height/h;
+    const clamp=(v,max)=>Math.min(max,Math.max(0,v));
+    for (let row=0; row<height; row+=128) {
+      check();
+      const rows=Math.min(128,height-row), n=width*rows;
+      const coords=new Float32Array(n*2);
+      let minY=doc.height,maxY=0;
+      for (let y=0;y<rows;y++) {
+        const v=clamp((top+row+y+.5)/sy-.5,h-1),iy=Math.floor(v),fy=v-iy;
+        for (let x=0;x<width;x++) {
+          const u=clamp((left+x+.5)/sx-.5,w-1),ix=Math.floor(u),fx=u-ix;
+          const a=2*(iy*w+ix),b=a+(ix+1<w?2:0),dy=iy+1<h?2*w:0;
+          for (let k=0;k<2;k++) {
+            const d=((1-fx)*field[a+k]+fx*field[b+k])*(1-fy)
+              +((1-fx)*field[a+dy+k]+fx*field[b+dy+k])*fy;
+            if (!Number.isFinite(d)) throw Error("Lưới vai không hợp lệ");
+            const t=k?clamp(top+row+y+d*sy,doc.height-1):clamp(left+x+d*sx,doc.width-1);
+            coords[2*(y*width+x)+k]=t;
+            if (k) {minY=Math.min(minY,t);maxY=Math.max(maxY,t);}
+          }
+        }
+      }
+      const start=Math.floor(minY),end=Math.min(doc.height,Math.floor(maxY)+2);
+      const input=await readArea(doc,{left:0,top:start,right:doc.width,bottom:end},base.id);
+      const out=new Uint8Array(n*3);
+      try {
+        const src=await input.getData({chunky:true});
+        for(let i=0;i<n;i++) {
+          const x=coords[2*i],y=coords[2*i+1]-start;
+          const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
+          const a=3*(iy*doc.width+ix),b=a+(ix+1<doc.width?3:0),dy=iy+1<end-start?3*doc.width:0;
+          for(let k=0;k<3;k++) out[i*3+k]=Math.round(
+            ((1-fx)*src[a+k]+fx*src[b+k])*(1-fy)+((1-fx)*src[a+dy+k]+fx*src[b+dy+k])*fy);
+        }
+      } finally { input.dispose(); }
+      const imageData=await imaging.createImageDataFromBuffer(out,{
+        width,height:rows,components:3,colorSpace:"RGB",colorProfile:srgb});
+      try {
+        await imaging.putPixels({documentID:doc.id,layerID:layer.id,imageData,
+          targetBounds:{left,top:top+row},replace:row===0});
+      } finally {imageData.dispose();}
+    }
+  }
+
+  // Keep the base and masked patches together inside the portrait Smart Object.
+  async function addRegions(doc,base,regions,check) {
+    const ids=[base.id];
+    for(const item of regions) {
+      check();
+      const {left,top,width,height}=item;
+      if (![left,top,width,height].every(Number.isInteger) || left<0 || top<0 ||
+          width<1 || height<1 || left+width>doc.width || top+height>doc.height)
+        throw Error("Vùng chỉnh nằm ngoài ảnh");
+      const bounds={left,top};
+      const size={width,height};
+      const loadSelection=()=>pixels(item.alpha,size,1,imageData=>imaging.putSelection({
+        documentID:doc.id,imageData,targetBounds:bounds,replace:true}));
+      let layer;
+      if (item.operation && !["shoulderWarp","blur"].includes(item.operation)) {
+        layer=await nativeAdjustment(doc,item,loadSelection);
+      } else {
+        layer=await doc.createLayer({name:"PM · "+item.name});
+        if (item.operation==="shoulderWarp") await warpShoulders(doc,base,layer,item,check);
+        else if (item.operation==="blur") await blurRegion(doc,layer,item);
+        else await pixels(item.rgb,size,3,imageData=>imaging.putPixels({
+          documentID:doc.id,layerID:layer.id,imageData,targetBounds:bounds,replace:true}));
+        await loadSelection();
+        await maskSelection(doc);
+      }
+      await selectLayerRgb(layer.id);
+      layer.opacity=item.opacity;
+      layer.visible=item.visible;
+      ids.push(layer.id);
+    }
+    await play(ids.map((id,i)=>({_obj:"select",_target:[{_ref:"layer",_id:id}],
+      ...(i?{selectionModifier:{_enum:"selectionModifierType",_value:"addToSelection"}}:{}),
+      makeVisible:false})));
+    if (doc.activeLayers.length!==ids.length) throw Error("Không nhóm được các lớp chỉnh vùng");
+  }
+
   async function renderPortrait(ctx,c,check) {
     const doc = ctx.doc;
     if (c.maskPath) addLog(c.engine || "Select Subject");
@@ -116,6 +273,7 @@ module.exports=function createPipeline(addLog) {
     await selectLayerRgb(ctx.subjectLayer.id);
     if (c.correction) await pixels(c.correction,doc,3,imageData=>imaging.putPixels({
       documentID:doc.id,layerID:ctx.subjectLayer.id,imageData,replace:true}));
+    if (c.regions?.length) await addRegions(doc,ctx.subjectLayer,c.regions,check);
     await play([{_obj:"newPlacedLayer"}]);
     const subject = ctx.subjectLayer = doc.activeLayers[0];
     subject.name = "PM · Chân dung";
@@ -132,7 +290,6 @@ module.exports=function createPipeline(addLog) {
     if (doc.width!==c.spec.w || doc.height!==c.spec.h || Math.abs(doc.resolution-c.dpi)>.1)
       throw Error("Sai kích thước hoặc DPI sau khi căn khung");
     if (c.maskPath) await UXP_LIB.fill_bg_layer(ctx,c);
-    else if (c.caf) await fillMargins(doc,subject);
     check();
     await selectLayerRgb(subject.id);
     if (c.sharp) await sharpenEyes(doc,subject,c);
@@ -147,6 +304,10 @@ module.exports=function createPipeline(addLog) {
         if (c.sharp && !eyes.isClippingMask) eyes.isClippingMask=true;
         if (!adj.isClippingMask) adj.isClippingMask=true;
       }
+    }
+    if (c.cafBlend) {
+      await selectLayerRgb(doc.layers[0].id);
+      await cafLayer(doc,c,check);
     }
   }
 
@@ -256,15 +417,38 @@ module.exports=function createPipeline(addLog) {
 
   function activeInfo() {
     const count = app.documents.length;
-    if (!count) return {bridge:2,count:0,id:0,name:""};
+    if (!count) return {bridge:8,count:0,id:0,name:""};
     const doc = app.activeDocument;
     if (!doc || !doc.id) throw new Error("Photoshop chưa sẵn sàng");
-    return {bridge:2,count,id:doc.id,name:doc.name,history:doc.activeHistoryState?.id};
+    return {bridge:8,count,id:doc.id,name:doc.name,history:doc.activeHistoryState?.id};
   }
 
   // Read metadata only. No modal commands or JPEG writes during idle checks.
   const UXP_LIB = {
     portrait: portraitJob,
+    async read_selection(ctx,c,check) {
+      const doc=ctx.doc;
+      if (!doc || doc.id!==c.expectedId || doc.activeHistoryState.id!==c.state)
+        throw Error("Ảnh đã thay đổi. Hãy tạo lại mask.");
+      if (!doc.selection.bounds) throw Error("Chưa có vùng chọn trong Photoshop.");
+      const {imageData,sourceBounds:b}=await imaging.getSelection({documentID:doc.id});
+      if (!imageData) throw Error("Photoshop không trả về vùng chọn.");
+      try {
+        const raw=await imageData.getData({chunky:true,fullRange:true});
+        check();
+        if (raw.length!==imageData.width*imageData.height) throw Error("Sai dữ liệu vùng chọn");
+        const max=raw.BYTES_PER_ELEMENT===2?65535:1;
+        const bytes=raw.BYTES_PER_ELEMENT===1?raw:
+          Uint8Array.from(raw,v=>Math.round(Math.max(0,Math.min(1,v/max))*255));
+        if (!bytes.some(v=>v)) throw Error("Vùng chọn trống.");
+        await (await createWritableFile(c.path)).write(
+          bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),{format:binary});
+        if (activeInfo().id!==doc.id || doc.activeHistoryState.id!==c.state)
+          throw Error("Tài liệu đã thay đổi.");
+        ctx.result=JSON.stringify({id:doc.id,state:c.state,width:doc.width,height:doc.height,
+          x:b.left,y:b.top,w:imageData.width,h:imageData.height});
+      } finally {imageData.dispose();}
+    },
     async open_src(ctx, config) {
       if (!config.srcPath) return;
       const entry = await getExistingEntry(config.srcPath);

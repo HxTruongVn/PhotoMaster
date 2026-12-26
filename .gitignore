@@ -1,0 +1,18 @@
+# Local environments, caches and generated builds
+.venv/
+.venv-old-*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.log
+*.part
+.pm-installed
+.pm-previous.zip
+dist/
+*.zip
+*.onnx
+*.pth
+*.pt
+Thumbs.db
+.DS_Store

@@ -6,6 +6,7 @@ SPEC_DEFAULT = {
         "h": 2126,
         "dist": 0.20,
         "y": 0.67,
+        "w_mm": 130.0,
         "h_mm": 180.0,
         "strict": False,
         "head_min": 85.0,
@@ -16,6 +17,7 @@ SPEC_DEFAULT = {
         "h": 2126,
         "dist": 0.17,
         "y": 0.60,
+        "w_mm": 130.0,
         "h_mm": 180.0,
         "strict": False,
         "head_min": 85.0,
@@ -26,6 +28,7 @@ SPEC_DEFAULT = {
         "h": 709,
         "dist": 0.20,
         "y": 0.67,
+        "w_mm": 40.0,
         "h_mm": 60.0,
         "strict": False,
         "head_min": 32.0,
@@ -36,6 +39,7 @@ SPEC_DEFAULT = {
         "h": 1800,
         "dist": 0.25,
         "y": 0.62,
+        "w_mm": 40.0,
         "h_mm": 60.0,
         "strict": True,
         "head_min": 36.0,
@@ -124,12 +128,13 @@ def try_parse_size(text, dpi):
             return {
                 "w": int((w_cm / 2.54) * dpi),
                 "h": int((h_cm / 2.54) * dpi),
+                "w_mm": w_cm * 10,
                 "h_mm": h_mm,
                 "strict": False,
                 "head_min": round(h_mm * 0.62, 1),
                 "head_max": round(h_mm * 0.80, 1),
             }
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         pass
     return None
 
@@ -143,3 +148,17 @@ def resolve_preset(choice, dpi):
     if parsed:
         return dict(parsed, dist=0.25, y=0.60)
     return dict(SPEC_DEFAULT["13x18"])
+
+
+def physical_mm(spec):
+    height = spec["h_mm"]
+    return (spec["w_mm"] if "w_mm" in spec else height * spec["w"] / spec["h"]), height
+
+
+def output_spec(data):
+    dpi = data["target_dpi"]
+    spec = resolve_preset(data["choice"], dpi)
+    if data.get("physical"):
+        a, b = physical_mm(spec)
+        spec.update(w=round(a * dpi / 25.4), h=round(b * dpi / 25.4))
+    return spec

@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from photomaster.core.segmentation import checkpoint, estimate, studio_edges
+from photomaster.core.segmentation import checkpoint, estimate, studio_edges, clean_spill
 
 
 def valid(alpha, eyes):
@@ -12,36 +12,6 @@ def valid(alpha, eyes):
     return 0.01 < cv2.countNonZero((alpha > 127).astype("uint8")) / alpha.size < 0.995 and all(
         0 <= x < 1 and 0 <= y < 1 and alpha[int(y * h), int(x * w)] >= 128 for x, y in eyes
     )
-
-
-def clean_spill(rgb, alpha, stop):
-    h, w = alpha.shape
-    sides = []
-    for band in (slice(0, w // 9), slice(w - w // 9, w)):
-        sl = (slice(h // 16, h // 2, 3), band)
-        samples = rgb[sl][alpha[sl] < 8]
-        if len(samples) < max(30, alpha[sl].size // 3):
-            return None
-        sides.append(samples[:: max(1, len(samples) // 5000)])
-    samples = np.concatenate(sides).astype("float32")
-    bg = np.median(samples, axis=0)
-    if np.percentile(np.max(abs(samples - bg), axis=1), 90) > 12:
-        return None
-    out = None
-    for y in range(0, h, 256):
-        checkpoint(stop)
-        a = alpha[y : y + 256]
-        edge = (a > 20) & (a < 242)
-        if not edge.any():
-            continue
-        pix = rgb[y : y + 256][edge].astype("float32")
-        opacity = a[edge, None].astype("float32") / 255
-        # Limit colour displacement to avoid saturated edges on similar clothing.
-        delta = np.clip((pix - bg) * (1 - opacity) / np.maximum(opacity, 0.3), -28, 28)
-        if out is None:
-            out = rgb.copy()
-        out[y : y + 256][edge] = np.clip(pix + 0.65 * delta + 0.5, 0, 255).astype("uint8")
-    return out
 
 
 def prepare(rgb, eyes, path, correction, meta, refine, segment, guided, stop):

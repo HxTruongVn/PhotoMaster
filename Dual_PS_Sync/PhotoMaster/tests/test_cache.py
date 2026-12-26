@@ -23,7 +23,7 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(first.rgb().size, (500, 1000))
         self.assertEqual(first.rgb(True).size, (320, 640))
         self.assertIs(first, self.cache.local(self.path))
-        self.assertTrue((first.directory / "session.json").exists())
+        self.assertFalse((first.directory / "session.json").exists())
         Image.new("L", (5, 8), 0).save(self.path)
         second = self.cache.local(self.path)
         self.assertFalse(first.directory.exists())
@@ -39,13 +39,7 @@ class CacheTests(unittest.TestCase):
         Image.new("RGB", (1600, 200)).save(self.path)
         src = self.cache.photoshop((8, 20), self.path)
         self.assertEqual(src.path.read_bytes(), self.path.read_bytes())
-        mask = Image.new("L", (1600, 200), 155)
-        self.cache.mask(src.identity, mask)
-        self.cache.mask(src.identity, mask, True)
-        self.assertTrue((src.directory / "mask.png").exists())
-        self.assertTrue((src.directory / "mask_edit.png").exists())
-        self.cache.mask(src.identity, None, True)
-        self.assertFalse((src.directory / "mask_edit.png").exists())
+        self.assertEqual({f.name for f in src.directory.iterdir()}, {"source.png", "preview.png"})
         self.assertIsNone(self.cache.get((8, 21)))
 
     def test_corrupt_input_is_never_published(self):
@@ -89,5 +83,5 @@ class BootstrapTests(unittest.TestCase):
                 patch.object(setup, "PY", env / "Scripts" / "python.exe"),
             ):
                 setup.prepare()
-            builder.assert_called_once_with(with_pip=True)
+            builder.assert_called_once_with(with_pip=False)
             builder.return_value.create.assert_called_once_with(env)

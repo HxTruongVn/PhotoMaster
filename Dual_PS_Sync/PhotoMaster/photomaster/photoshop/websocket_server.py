@@ -70,7 +70,6 @@ class _UxpWsServer:
 
     def shutdown(self):
         self._stop.set()
-        self.send_abort()
         self._close_client()
         if self._server_sock is not None:
             try:
@@ -126,9 +125,9 @@ class _UxpWsServer:
                 break
         if not ws_key:
             return False
-        accept = base64.b64encode(hashlib.sha1((ws_key + _WS_GUID).encode("ascii")).digest()).decode(
-            "ascii"
-        )
+        accept = base64.b64encode(
+            hashlib.sha1((ws_key + _WS_GUID).encode("ascii")).digest()
+        ).decode("ascii")
         resp = (
             "HTTP/1.1 101 Switching Protocols\r\n"
             "Upgrade: websocket\r\n"
@@ -157,15 +156,34 @@ class _UxpWsServer:
         with self._client_lock:
             sock = self._client_sock
         if sock is None:
-            raise ConnectionError("Chưa kết nối tới plugin UXP 'PhotoMaster Bridge' trong Photoshop.")
+            raise ConnectionError(
+                "Chưa kết nối tới plugin UXP 'PhotoMaster Bridge' trong Photoshop."
+            )
         data = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self._send_frame(sock, data, opcode=0x1)
 
-    def send_abort(self):
-        try:
-            self.send_json({"type": "abort"})
-        except Exception:
-            pass
+    def send_abort(self, req_id=None):
+        # Do not wait for sendall or a busy socket lock on the Qt thread.
+        with self._pending_lock:
+            requests = []
+            for key, slot in self._pending.items():
+                if (
+                    (req_id is None or req_id == key)
+                    and not slot.get("aborting")
+                    and not slot["event"].is_set()
+                ):
+                    slot["aborting"] = True
+                    requests.append((key, slot["socket"]))
+
+        def notify():
+            for key, sock in requests:
+                try:
+                    self._send_frame(sock, json.dumps({"type": "abort", "reqId": key}).encode())
+                except OSError:
+                    pass
+
+        if requests:
+            threading.Thread(target=notify, daemon=True).start()
 
     def _close_client(self, target_sock=None):
         was_connected = False
@@ -178,12 +196,15 @@ class _UxpWsServer:
             self._connected.clear()
         if sock is not None:
             try:
-                sock.close()
-            except Exception:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
                 pass
+            sock.close()
         with self._pending_lock:
             for item in self._pending.values():
-                item["response"] = {"ok": False, "error": "Mất kết nối WebSocket với Photoshop."}
+                if item["socket"] is not sock or item["event"].is_set():
+                    continue
+                item["response"] = {"ok": False, "disconnected": True}
                 item["event"].set()
         if was_connected:
             self._notify_connection(False)
@@ -248,13 +269,26 @@ class _UxpWsServer:
             self._connected.set()
         if old_sock is not None:
             try:
+                with self._pending_lock:
+                    for item in self._pending.values():
+                        if item["socket"] is old_sock and not item["event"].is_set():
+                            item["event"].set()
+                try:
+                    old_sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
                 old_sock.close()
             except Exception:
                 pass
         self._notify_connection(True)
         confirmed = False
         try:
-            self.send_json({"type": "sync_path", "pyPath": str(PS_ENTRY)})
+            self._send_frame(
+                sock,
+                json.dumps(
+                    {"type": "sync_path", "pyPath": str(PS_ENTRY), "heartbeat": True}
+                ).encode(),
+            )
         except Exception:
             pass
 
@@ -267,7 +301,12 @@ class _UxpWsServer:
                     msg = json.loads(text)
                 except Exception:
                     continue
+                if sock is not self._client_sock:
+                    break
                 mtype = msg.get("type")
+                if mtype == "ping":
+                    self._send_frame(sock, b'{"type":"pong"}')
+                    continue
                 req_id = msg.get("reqId")
                 if mtype in ("bridge_ready", "active_doc") and sock is self._client_sock:
                     if not confirmed:
@@ -303,33 +342,47 @@ class _UxpWsServer:
             )
         req_id = uuid.uuid4().hex
         ev = threading.Event()
-        slot = {"event": ev, "response": None}
+        with self._client_lock:
+            sock = self._client_sock
+        if sock is None:
+            raise ConnectionError("Mất kết nối Photoshop.")
+        slot = {"event": ev, "response": None, "socket": sock}
         self._last_step = "đang gửi lệnh"
         with self._pending_lock:
             self._pending[req_id] = slot
         try:
-            self.send_json(
-                {
-                    "type": "run_pipeline",
-                    "reqId": req_id,
-                    "jobId": job_id,
-                    "items": items,
-                    "config": config,
-                }
+            if _stop_requested():
+                raise InterruptedError()
+            self._send_frame(
+                sock,
+                json.dumps(
+                    {
+                        "type": "run_pipeline",
+                        "reqId": req_id,
+                        "jobId": job_id,
+                        "items": items,
+                        "config": config,
+                    },
+                    ensure_ascii=False,
+                ).encode(),
             )
-            deadline = time.time() + timeout
+            deadline = time.monotonic() + timeout
             while not ev.is_set():
                 if _stop_requested():
-                    self.send_abort()
-                    ev.wait(30.0)
+                    self.send_abort(req_id)
+                    ev.wait(0.5)
                     raise InterruptedError("Đã dừng theo yêu cầu.")
-                if time.time() > deadline:
-                    self.send_abort()
+                if time.monotonic() > deadline:
+                    self.send_abort(req_id)
                     raise TimeoutError(
                         f"Photoshop phản hồi quá lâu sau {timeout:.0f}s tại bước: {self._last_step}"
                     )
                 ev.wait(0.15)
-            resp = slot["response"] or {}
+            if _stop_requested():
+                raise InterruptedError()
+            if not slot["response"] or slot["response"].get("disconnected"):
+                raise ConnectionError("Mất kết nối Photoshop.")
+            resp = slot["response"]
             if resp.get("aborted"):
                 raise InterruptedError("Đã dừng thao tác trong Photoshop.")
             if not resp.get("ok"):

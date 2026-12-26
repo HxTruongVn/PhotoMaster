@@ -5,7 +5,7 @@ let socket,opens=0; const launched=[];
 class WS{constructor(){socket=this;this.readyState=1} send(x){sent.push(JSON.parse(x))}}
 WS.OPEN=1;WS.CONNECTING=0;
 const app={documents:[],open:async entry=>{opens++;app.activeDocument={id:1,name:'Ảnh 1.psd'};app.documents.push(app.activeDocument);return app.activeDocument}};
-let ctx={require:()=>({app,shell:{openPath:async path=>{launched.push(path);return ""}},core:{executeAsModal:async fn=>fn({})},storage:{localFileSystem:{getEntryWithUrl:async path=>({isFile:true})}},entrypoints:{setup(){}}}),document:{getElementById:()=>null,addEventListener(){}},localStorage:{getItem:()=>null},WebSocket:WS,setTimeout:fn=>timers.push(fn),clearTimeout(){}};
+let ctx={require:()=>({app,shell:{openPath:async path=>{launched.push(path);return ""}},core:{executeAsModal:async fn=>fn({})},storage:{localFileSystem:{getEntryWithUrl:async path=>({isFile:true})}},entrypoints:{setup(){}}}),document:{getElementById:()=>null,addEventListener(){}},localStorage:{getItem:()=>null},WebSocket:WS,setTimeout:(fn,ms)=>{const t={fn,ms};timers.push(t);return t},clearTimeout:t=>{const i=timers.indexOf(t);if(i>=0)timers.splice(i,1)}};
 const hostRequire=ctx.require;
 const modules={};
 ctx.require=function(id){
@@ -37,6 +37,33 @@ assert(!sent.at(-1).ok)
 app.documents=[]
 socket.onmessage({data:JSON.stringify({type:'run_pipeline',jobId:'docinfo',reqId:'read2',config:{returnInfo:true}})})
 assert.equal(JSON.parse(sent.at(-1).result).id,0)
+function tick(){
+  assert.equal(timers.length,1);
+  timers.shift().fn();
+}
+const first=socket;
+first.onclose();
+tick();
+const second=socket;
+assert.notEqual(second,first);
+second.onerror(); // UXP sometimes never follows with close
+tick();
+assert.notEqual(socket,second);
+tick(); // CONNECTING with no events
+tick();
+socket.onopen();
+first.onclose(); second.onerror(); // delayed events must not stop the live socket
+assert.equal(timers.length,0);
+assert.equal(sent.at(-1).type,"bridge_ready");
+socket.onmessage({data:JSON.stringify({type:"sync_path",heartbeat:true,pyPath:"X:/PhotoMaster_Photoshop.pyw"})});
+tick();
+assert.equal(sent.at(-1).type,"ping");
+socket.onmessage({data:'{"type":"pong"}'});
+tick(); tick(); // no pong on the next check
+tick(); socket.onopen();
+assert.equal(sent.at(-1).type,"bridge_ready");
+assert.equal(launched.length,0);
+console.log("PASS reconnect after close, missing close event, stuck handshake, stale socket and lost pong");
 const remembered=new Map()
 ctx.localStorage.getItem=k=>remembered.get(k)
 ctx.localStorage.setItem=(k,v)=>remembered.set(k,v)

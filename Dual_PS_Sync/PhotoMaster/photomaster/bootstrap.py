@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 from photomaster.diagnostics import _write_startup_error
 from photomaster.runtime import (
     _APP_CLOSING,
+    _ABANDONED,
     _CANCEL_RUN,
     window_title,
 )
@@ -63,6 +64,17 @@ def release_all_resources():
     except Exception:
         pass
 
+    # Release the single-instance handle once the listener is closed, even on abandoned jobs.
+    if _single_instance_mutex is not None:
+        try:
+            win32api.CloseHandle(_single_instance_mutex)
+        except Exception:
+            pass
+        _single_instance_mutex = None
+
+    # An unresponsive native worker can still hold a model lock or a file.
+    if _ABANDONED.is_set():
+        return
     if "photomaster.core.face_analysis" in sys.modules:
         sys.modules["photomaster.core.face_analysis"]._close_mediapipe_models()
     gc.collect()
@@ -71,13 +83,6 @@ def release_all_resources():
     if workspace.cache_info().currsize:
         workspace().cleanup()
 
-    if _single_instance_mutex is not None:
-        try:
-            win32api.CloseHandle(_single_instance_mutex)
-        except Exception:
-            pass
-        _single_instance_mutex = None
-
 
 def main(*, local):
     global _single_instance_mutex, _local
@@ -85,6 +90,10 @@ def main(*, local):
     _single_instance_mutex = _ensure_single_instance()
     atexit.register(release_all_resources)
     try:
+        from .core.resources import compact
+        import cv2
+
+        cv2.setNumThreads(2 if compact() else min(6, cv2.getNumberOfCPUs()))
         app = QApplication(sys.argv)
         app.aboutToQuit.connect(release_all_resources)
         if local:
