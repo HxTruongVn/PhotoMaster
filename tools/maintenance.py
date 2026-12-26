@@ -52,7 +52,7 @@ EXT = {
 
 
 def allowed(name):
-    if name in ROOT_FILES:
+    if name in ROOT_FILES or name in {"Icon/icons.json", "Icon/setup.json"}:
         return True
     parts = name.split("/")
     return (

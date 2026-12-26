@@ -4,6 +4,7 @@ from dataclasses import asdict, replace
 import json, os, threading
 from pathlib import Path
 from PIL import Image
+from .icons import decorate, editor_style
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap, QImage
 from PySide6.QtWidgets import (
@@ -90,9 +91,7 @@ class ToolsDialog(QDialog):
         )
         self.template = None
         self.loaded = ""
-        self.setStyleSheet(
-            "QDialog{background:#eef3f8} QLabel{color:#253954} QSpinBox,QComboBox,QPushButton{color:#243b54;background:white;border:1px solid #bfcede;padding:5px;border-radius:5px} QPushButton#ok{background:#0968bc;color:white} QPushButton:hover{border-color:#1474c2}"
-        )
+        editor_style(self)
         root = QHBoxLayout(self)
         self.view = QLabel("Chưa có ảnh mẫu. Thông số sẽ áp dụng cho từng ảnh trong thư mục.")
         self.view.setWordWrap(True)
@@ -170,7 +169,7 @@ class ToolsDialog(QDialog):
         self.library.addItem("Giữ áo gốc", "")
         self.library.currentIndexChanged.connect(self.queue)
         bar.addWidget(self.library, 1)
-        button(bar, "Thư mục PNG…", self.pick)
+        decorate(self,button(bar, "Thư mục PNG…", self.pick),"folder")
         field("scale", "Độ rộng mẫu")
         field("margin", "Nới biên áo")
         field("height", "Hạ cổ áo")
@@ -182,13 +181,15 @@ class ToolsDialog(QDialog):
         bar = row()
         button(bar, "Mở preset", lambda: self.file(False))
         button(bar, "Lưu preset", lambda: self.file(True))
-        button(bar, "Đặt lại", lambda: self.restore(Recipe()))
+        decorate(self,button(bar, "Đặt lại", lambda: self.restore(Recipe())),"reset")
         bar = row()
         compare = button(bar, "Giữ xem gốc", lambda: None)
+        decorate(self,compare,"compare")
         compare.pressed.connect(lambda: self.show_image(self.sample))
         compare.released.connect(self.render)
         button(bar, "Hủy", self.reject)
         self.ok = button(bar, "Dùng cho thư mục" if batch else "Áp dụng", self.commit)
+        decorate(self,self.ok,"apply",primary=True)
         self.ok.setObjectName("ok")
         self.restore(recipe)
         self.render()

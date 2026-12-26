@@ -14,6 +14,7 @@ from . import installation as cfg
 from .setup_environment import run_app
 from . import setup_jobs as jobs
 from photomaster import __version__
+from photomaster.icon_catalog import DEFAULT, ROOT as ICONS, asset, mapping
 
 HELP = "https://developer.adobe.com/photoshop/uxp/2022/guides/devtool/installation/"
 LOG = jobs.LOG
@@ -59,6 +60,28 @@ def worker(events, check, repair=False):
         events.put(("error", str(exc)))
 
 
+def setup_icon(parent,key):
+    """Keep first-run setup independent of Pillow and Qt, including Tk 8.6."""
+    if not key:
+        return None
+    source=asset(key)
+    if source and tk.TkVersion>=9 and key not in ("install","apply"):
+        try:
+            size=40 if key=="app" else 16
+            return tk.PhotoImage(master=parent,file=str(source),format=("svg","-scaletoheight",size))
+        except tk.TclError:
+            pass
+    data=mapping(ICONS/"setup.json").get(key)
+    if not data and ICONS!=DEFAULT:
+        data=mapping(DEFAULT/"setup.json").get(key)
+    if isinstance(data,str):
+        try:
+            return tk.PhotoImage(master=parent,data=data,format="png")
+        except tk.TclError:
+            pass
+    return None
+
+
 class Wizard:
     def __init__(self, root, mode):
         self.root = root
@@ -79,9 +102,8 @@ class Wizard:
         self.bridge_ok = None
         head_box = tk.Frame(root, bg=WHITE, padx=24, pady=14)
         head_box.pack(fill="x")
-        logo = cfg.ROOT / "Icon" / "app.png"
-        if logo.is_file():
-            self.logo = tk.PhotoImage(master=root, file=str(logo))
+        self.logo=setup_icon(root,"app")
+        if self.logo:
             root.iconphoto(True, self.logo)
             tk.Label(head_box, image=self.logo, bg=WHITE).pack()
         self.label(head_box, "Photo Master", 18, INK, True).pack()
@@ -230,8 +252,14 @@ class Wizard:
 
     @staticmethod
     def button(parent, text, callback, primary=False):
-        return tk.Button(
+        key={"Chọn thư mục…":"folder","Cài Bridge":"install","Kiểm tra":"apply",
+             "Cài đặt và trợ giúp":"settings","Quản lý cài đặt…":"settings",
+             "Xem nhật ký":"log","Đóng":"close"}.get(text)
+        image=setup_icon(parent,key)
+        b=tk.Button(
             parent,
+            image=image,
+            compound="left",
             text=text,
             command=callback,
             relief="flat",
@@ -243,6 +271,9 @@ class Wizard:
             fg=WHITE if primary else INK,
             font=("Segoe UI", 10, "bold"),
         )
+
+        b.icon_image=image
+        return b
 
     def refresh(self):
         ps = self.mode.get() == "Photoshop"

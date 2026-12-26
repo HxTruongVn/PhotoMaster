@@ -6,7 +6,9 @@ from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
 root = Path(SPECPATH).parent
 onefile = os.environ.get("PM_LAYOUT") == "onefile"
-assets = [(str(root / "Icon" / "*.svg"), "Icon")]
+assets = [(str(file), str(file.parent.relative_to(root)))
+          for file in (root / "Icon").rglob("*")
+          if file.is_file() and file.suffix in {".svg", ".json"}]
 assets.append((str(root / "Presets" / "*.json"), "Presets"))
 for filename in ("manifest.json", "index.html", "bridge_panel.js", "file_access.js", "portrait_pipeline.js"):
     assets.append((str(root / "PhotoMasterBridge" / filename), "PhotoMasterBridge"))

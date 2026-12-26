@@ -56,3 +56,7 @@ Thử trên Windows chưa cài Python. Kiểm tra khởi động từ đường 
 Chạy `python -I build/source_zip.py` tại thư mục gốc. Lệnh đọc danh sách tệp trong build/source_files.txt, kiểm tra phiên bản app và Bridge, ghi release.json cùng ZIP trong dist. Khi thêm hoặc đổi tên tệp hãy cập nhật danh sách này. Kiểm tra danh sách để tránh phân phối dữ liệu cá nhân. Không nén cả thư mục làm việc. Để Update nhận gói mới, tăng phiên bản ba thành phần đồng thời ở app và plugin.
 
 Setup kiểm tra SHA-256 với release.json để phát hiện tệp thiếu hoặc bị thay đổi. Danh sách nằm trong cùng ZIP nên không xác nhận danh tính nhà phát hành. Chỉ mở ZIP từ nguồn tin cậy. Bản EXE sau này dùng trình cài Windows riêng, không dùng trình cập nhật mã nguồn.
+
+## Icon resources
+
+After changing Setup artwork, run `python -I build/setup_icons.py` from the development environment with PySide6 installed. This regenerates Icon/setup.json for Tk versions without SVG support and the white primary-button icons. Add new SVG paths to build/source_files.txt and regenerate release.json. Keep mappings relative to Icon. Setup itself requires neither Qt nor Pillow.

@@ -21,10 +21,16 @@ def icons():
     dest = USER_DIR / "Icon"
     try:
         dest.mkdir(parents=True, exist_ok=True)
-        for file in source.glob("*.svg"):
+        for file in source.rglob("*"):
+            if file.suffix not in {".svg", ".json"} or not file.is_file():
+                continue
+            target = dest / file.relative_to(source)
+            if not target.resolve().is_relative_to(dest.resolve()):
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
             try:
                 payload = file.read_bytes()
-                with (dest / file.name).open("xb") as out:
+                with target.open("xb") as out:
                     out.write(payload)
             except FileExistsError:
                 continue

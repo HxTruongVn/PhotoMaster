@@ -245,7 +245,7 @@ def toggle(w):
     for ctrl in [w.main_container, w.connection, *w.bar_controls]:
         ctrl.setVisible(not w.is_mini)
     w._sync_mini_button()
-    w.btn_main_toggle.setText("" if w.is_mini else "Photo Master")
+    w.btn_main_toggle.setText(("P" if w.btn_main_toggle.icon().isNull() else "") if w.is_mini else "Photo Master")
     title = w.title_bar.layout()
     title.setContentsMargins(*((3, 1, 3, 1) if w.is_mini else (9, 2, 6, 2)))
     title.setSpacing(4 if w.is_mini else -1)

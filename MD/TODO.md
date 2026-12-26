@@ -67,3 +67,7 @@ Record app commit, installed Bridge version, Windows and PS versions, steps, res
 ## Selection editor · live verification
 
 On Windows, compare a blue shirt against a blue background at low and high tolerance. Verify hair, soft masks, shoulder warp and imported PS selections. Try Space drag, modifier keys, polygon closure, undo across protection and layer edits, and 125% display scaling. Compare effect preview with committed layers in standalone and Photoshop. The Qt checks use synthetic colors and cached part masks.
+
+## Icons · Windows verification
+
+Check 100%, 125% and 150% scaling with the compact tool rail, both editor themes, 240 × 36 Mini and the first-run Tk wizard. Verify a missing SVG retains its label and an existing custom mapping survives a frozen app restart. Check updates from a source installer predating JSON support in Icon.

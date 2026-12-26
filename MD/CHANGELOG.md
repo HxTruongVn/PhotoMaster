@@ -4,6 +4,8 @@
 
 ## Chưa phát hành
 
+- Dùng bộ SVG theo chủ đề trên thanh công cụ 36 px, hiển thị phím tắt khi rê chuột và đổi thuộc tính theo công cụ. Bổ sung Bàn tay (H), Thu phóng (Z), ánh xạ trong Icon/icons.json và ảnh dự phòng cho Setup.
+
 - Chỉnh vùng trực tiếp trên ảnh, chọn bộ phận bằng một cú bấm, tách vùng bảo vệ và xem thử trước khi tạo lớp. Chỉnh vùng và Sửa mask nền dùng chung Lasso, đa giác, chọn màu, quét nhanh, chỉnh biên và phím tắt.
 
 - Bridge 4.3.5 · R3 gom thao tác mở và hiện app, đưa tùy chọn vào Cài đặt và hỗ trợ, thêm tiến trình và nút dừng. Cập nhật theo sự kiện khi trở về app, hỗ trợ chế độ thủ công, xem nhanh RGB và sửa mask hai chiều trên bản sao.

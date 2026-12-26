@@ -84,3 +84,7 @@ Việc đọc tài liệu liên tục dễ cản trở thao tác trong Photoshop
 ## 2026-12-27 · Chọn vùng trực tiếp sau Bridge R3
 
 Việc mở thêm cửa sổ để tô vùng làm gián đoạn quá trình chỉnh ảnh. Cả hai chế độ dùng chung công cụ chọn trên ảnh và lịch sử hoàn tác cho nét, vùng bảo vệ và lớp trong Chỉnh vùng. Quét nhanh dùng màu liên thông, chọn bộ phận dùng lại phân tích chân dung. Giữ nguyên đường truyền mask với Bridge của [mốc R3](https://github.com/HxTruongVn/PhotoMaster/commit/f5c032a6baacd8761ce0df107f831d89e47ef1da).
+
+## 2026-12-27 · Dùng chung thư mục Icon
+
+Sau [bản chọn vùng](https://github.com/HxTruongVn/PhotoMaster/commit/fbfb4cfe1d0366c774bf6c4e1355e3b74da39b7f), các nút chứa cả tên và phím tắt chiếm nhiều chiều ngang của ảnh. Dùng nút vuông, đưa hướng dẫn xuống dưới và hiển thị thông số theo công cụ. Giữ chữ trên các nút xác nhận và giữ Setup độc lập với môi trường xử lý ảnh.

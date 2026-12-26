@@ -150,20 +150,11 @@ class StudioWindow(EditMixin, QWidget):
 
     def apply_style(self):
         self.setStyleSheet(studio_ui.style(THEMES[self.current_theme]))
-        from PySide6.QtGui import QColor, QIcon, QPainter
-
         for b in self.findChildren(QPushButton):
             key = b.property("asset")
-            if not key or key in ("app", "export"):
-                continue
-            pic = studio_ui.icon(key).pixmap(36, 36)
-            if pic.isNull():
-                continue
-            painter = QPainter(pic)
-            painter.setCompositionMode(QPainter.CompositionMode_SourceIn)
-            painter.fillRect(pic.rect(), QColor(THEMES[self.current_theme]["text"]))
-            painter.end()
-            b.setIcon(QIcon(pic))
+            if key:
+                tint = "#ffffff" if key == "export" else THEMES[self.current_theme]["text"]
+                b.setIcon(studio_ui.icon(key, tint))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -173,7 +164,7 @@ class StudioWindow(EditMixin, QWidget):
             title = self.title_bar.layout()
             title.setContentsMargins(*((4, 3, 4, 3) if narrow else (9, 5, 8, 5)))
             title.setSpacing(4 if narrow else 8)
-            self.btn_main_toggle.setText("" if compact else "Photo Master")
+            self.btn_main_toggle.setText(("PM" if self.btn_main_toggle.icon().isNull() else "") if compact else "Photo Master")
             self.connection.setMaximumWidth(16 if narrow else 195)
             self.external_button.setText("App ngoài" if narrow else "Ứng dụng ngoài")
             self.footer.setContentsMargins(*((4, 6, 4, 2) if narrow else (15, 9, 15, 4)))
@@ -183,7 +174,7 @@ class StudioWindow(EditMixin, QWidget):
             )
             short = narrow or 850 <= event.size().width() < 1040
             self.view_bar.setSpacing(3 if short else 6)
-            self.compare_btn.setText("" if short else "So sánh")
+            self.compare_btn.setText("" if short and not self.compare_btn.icon().isNull() else "So sánh")
             self.body_box.setOrientation(Qt.Vertical if compact else Qt.Horizontal)
             self.canvas.setMinimumHeight(110 if compact else 200)
             self.right_scroll.setMinimumHeight(110 if compact else 0)

@@ -2,6 +2,7 @@
 
 from PIL import Image
 import numpy as np
+from .icons import decorate, editor_style, icon
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QShortcut, QImage
 from PySide6.QtWidgets import (
@@ -32,9 +33,7 @@ class RegionEditor(QDialog):
         self.selection = None
         self.template = None
         self.protected = None
-        self.setStyleSheet(
-            "QDialog{background:#edf2f7;color:#20334d} QLabel,QCheckBox{color:#20334d} QPushButton,QComboBox,QSpinBox,QListWidget{background:white;color:#20334d;border:1px solid #bacbdd;border-radius:5px;padding:6px} QPushButton:hover{border-color:#126bbd} QPushButton:checked,QPushButton#primary{background:#126bbd;color:white} QPushButton:disabled{color:#8291a0}"
-        )
+        editor_style(self)
         layout = QHBoxLayout(self)
         rail = QVBoxLayout()
         layout.addLayout(rail)
@@ -75,13 +74,15 @@ class RegionEditor(QDialog):
 
         self.region_kind = QComboBox()
         for key, label in NAMES.items():
-            self.region_kind.addItem(label, key)
+            self.region_kind.addItem(icon(key, self.ink), label, key)
         self.auto_button = button(bar, "Tự chọn", self.select_auto)
         bar.insertWidget(0, self.region_kind)
         self.auto_button.setToolTip("Phân vùng tự động · Lần đầu tải khoảng 16 MB")
         bar = row()
         self.select_btn = button(bar, "Tô vùng chỉnh", self.paint)
         self.guard_btn = button(bar, "Bảo vệ", lambda: self.paint(True))
+        decorate(self, self.guard_btn, "protect")
+        decorate(self, self.select_btn, "mask")
         self.select_btn.setCheckable(True)
         self.select_btn.setChecked(True)
         self.guard_btn.setCheckable(True)
@@ -124,18 +125,24 @@ class RegionEditor(QDialog):
         bar.addWidget(self.opacity)
         self.show_layer.clicked.connect(lambda value: self.edit(visible=value))
         self.opacity.valueChanged.connect(lambda value: self.edit(opacity=value))
-        self.remove = button(bar, "Xóa", self.edit)
+        self.remove = decorate(self, button(bar, "Xóa", self.edit), "delete", True, "Xóa lớp đang chọn")
         bar = row()
         self.back = button(bar, "Hoàn tác", self.step)
         self.forward = button(bar, "Làm lại", lambda: self.step(True))
         compare = button(bar, "Giữ xem gốc", lambda: None)
+        decorate(self, self.back, "undo", True, "Hoàn tác · Ctrl+Z")
+        decorate(self, self.forward, "redo", True, "Làm lại · Ctrl+Y")
+        decorate(self, compare, "compare")
+        decorate(self, self.choose, "folder")
         compare.pressed.connect(lambda: self.display(self.source))
         compare.released.connect(lambda: self.display(self.result))
         QShortcut("Ctrl+Z", self, activated=self.step)
         QShortcut("Ctrl+Y", self, activated=lambda: self.step(True))
         bar = row()
         button(bar, "Hủy", self.reject)
-        button(bar, "Áp dụng các lớp", self.accept).setObjectName("primary")
+        decorate(
+            self, button(bar, "Áp dụng các lớp", self.accept), "apply", primary=True
+        ).setObjectName("primary")
         self.refresh()
         c.setFocus()
 
@@ -363,7 +370,14 @@ class RegionEditor(QDialog):
     def refresh(self, row=0):
         self.items.clear()
         for layer in reversed(self.stack.layers):
-            self.items.addItem(f"{'●' if layer.visible else '○'}   {layer.name}   {layer.opacity}%")
+            self.items.addItem(f"{layer.name}   {layer.opacity}%")
+            item = self.items.item(self.items.count() - 1)
+            image = icon("visible" if layer.visible else "hidden", self.ink)
+            if image.isNull():
+                item.setText(("Hiện" if layer.visible else "Ẩn") + " · " + item.text())
+            else:
+                item.setIcon(image)
+            item.setToolTip("Đang hiện" if layer.visible else "Đang ẩn")
         self.items.setCurrentRow(min(row, self.items.count() - 1))
         self.sync(self.items.currentRow())
         self.back.setEnabled(bool(self.undo))

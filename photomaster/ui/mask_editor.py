@@ -5,6 +5,7 @@ import math
 import numpy as np
 import cv2
 from photomaster.core.selection import combine, contiguous, refine
+from .icons import decorate, editor_style
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QShortcut, QPolygonF
 from PySide6.QtWidgets import (
@@ -145,12 +146,14 @@ class MaskCanvas(QWidget):
     def wheelEvent(self, event):
         if self.last is not None:
             return
-        pos = event.position()
+        self.zoom_at(event.position(), event.angleDelta().y() / 120)
+
+    def zoom_at(self, pos, steps):
         new = min(
             32,
             max(
                 min(self.width() / self.w, self.height() / self.h) * 0.4,
-                self.scale * 1.25 ** (event.angleDelta().y() / 120),
+                self.scale * 1.25**steps,
             ),
         )
         self.origin = pos - (pos - self.origin) * (new / self.scale)
@@ -205,7 +208,8 @@ class MaskCanvas(QWidget):
     def change_tool(self, tool):
         self.cancel_path()
         self.tool = tool
-        self.operation_box.setEnabled(tool not in ("brush", "erase"))
+        self.show_options(tool)
+        self.setCursor(Qt.OpenHandCursor if tool == "hand" else Qt.CrossCursor)
         self.add = tool != "erase"
         self.setFocus()
         self.update()
@@ -280,20 +284,20 @@ class MaskCanvas(QWidget):
     def keyReleaseEvent(self, e):
         if e.key() == Qt.Key_Space and not e.isAutoRepeat():
             self.space = False
-            self.setCursor(Qt.CrossCursor)
+            self.setCursor(Qt.OpenHandCursor if self.tool == "hand" else Qt.CrossCursor)
         else:
             super().keyReleaseEvent(e)
 
     def focusOutEvent(self, e):
         self.space = False
         self.pan = None
-        self.setCursor(Qt.CrossCursor)
+        self.setCursor(Qt.OpenHandCursor if self.tool == "hand" else Qt.CrossCursor)
         super().focusOutEvent(e)
 
     def mousePressEvent(self, e):
         self.setFocus()
         self.pos = e.position()
-        if e.button() == Qt.MiddleButton or self.space:
+        if e.button() == Qt.MiddleButton or self.space or self.tool == "hand":
             self.pan = self.pos
             self.setCursor(Qt.ClosedHandCursor)
             return
@@ -309,6 +313,11 @@ class MaskCanvas(QWidget):
             return
         if not self.points:
             self.op = self.operation(e)
+        if self.tool == "zoom":
+            self.zoom_at(
+                self.pos, -1 if e.modifiers() & Qt.AltModifier or e.button() == Qt.RightButton else 1
+            )
+            return
         if self.tool == "body":
             self.pick_body(x, y, self.op)
             return
@@ -346,7 +355,7 @@ class MaskCanvas(QWidget):
     def mouseReleaseEvent(self, e):
         if self.pan is not None:
             self.pan = None
-            self.setCursor(Qt.CrossCursor)
+            self.setCursor(Qt.OpenHandCursor if self.tool == "hand" else Qt.CrossCursor)
             return
         if self.last is not None:
             self.stroke(e.position())
@@ -413,12 +422,7 @@ class MaskEditor(QDialog):
         self.setWindowTitle("Photo Master  •  Sửa vùng chọn")
         self.setWindowFlags(self.windowFlags() | Qt.WindowMaximizeButtonHint)
         self.resize(980, 720)
-        self.setStyleSheet("""
-          QDialog {background:#edf1f6} QLabel {color:#26364b;background:transparent}
-          QPushButton,QComboBox,QSpinBox {background:white;color:#20334d;padding:7px;border:1px solid #b9cadc;border-radius:5px}
-          QPushButton:checked,QPushButton#apply {background:#1967ae;color:white}
-          QPushButton:hover {border:1px solid #1786da}
-        """)
+        editor_style(self)
         layout = QVBoxLayout(self)
         bar = QHBoxLayout()
         layout.addLayout(bar)
@@ -445,18 +449,23 @@ class MaskEditor(QDialog):
             self.mode.currentIndexChanged.connect(canvas.refresh)
         bar.addWidget(self.mode)
         bar.addStretch()
-        button(bar, "Hoàn tác", canvas.step)
-        button(bar, "Làm lại", lambda: canvas.step(True))
+        decorate(self, button(bar, "Hoàn tác", canvas.step), "undo", True, "Hoàn tác · Ctrl+Z")
+        decorate(
+            self, button(bar, "Làm lại", lambda: canvas.step(True)), "redo", True, "Làm lại · Ctrl+Y"
+        )
         button(bar, "Xóa vùng tô" if region else "Về mask AI", canvas.reset)
-        button(bar, "Vừa khung", canvas.fit)
+        decorate(self, button(bar, "Vừa khung", canvas.fit), "fit", True, "Vừa khung · Ctrl+0")
         install_tools(self, layout, canvas)
         layout.addWidget(canvas, 1)
         foot = QHBoxLayout()
         layout.addLayout(foot)
-        foot.addWidget(QLabel("Shift cộng · Alt trừ · Space kéo ảnh · Q đổi mặt nạ"))
+        self.hint = QLabel("Shift cộng · Alt trừ · Space kéo ảnh · Q đổi mặt nạ")
+        foot.addWidget(self.hint)
         foot.addStretch()
         button(foot, "Hủy", self.reject)
-        button(foot, "Áp dụng", self.accept).setObjectName("apply")
+        decorate(self, button(foot, "Áp dụng", self.accept), "apply", primary=True).setObjectName(
+            "apply"
+        )
         QShortcut("Ctrl+Z", self, activated=canvas.step)
         QShortcut("Ctrl+Y", self, activated=lambda: canvas.step(True))
         QShortcut(
@@ -490,17 +499,32 @@ def install_tools(owner, layout, canvas, body=False, rail=None):
     ]
     if body:
         choices.insert(0, ("body", "Bộ phận", "A"))
+    choices.extend([("hand", "Bàn tay", "H"), ("zoom", "Thu phóng", "Z")])
+    tips = {
+        "brush": "Tô thêm vùng giữ",
+        "erase": "Xóa bớt vùng giữ",
+        "lasso": "Kéo để khoanh vùng tự do",
+        "polygon": "Bấm từng đỉnh, Enter để khép",
+        "body": "Bấm vào bộ phận cần chọn",
+        "wand": "Bấm vào mảng màu liền nhau",
+        "quick": "Kéo qua các màu cần chọn",
+        "hand": "Kéo để di chuyển ảnh",
+        "zoom": "Bấm phóng to, Alt + bấm để thu nhỏ",
+    }
     for tool, label, key in choices:
         b = button(
             bar,
-            label + "   " + key if rail is not None else label,
+            label,
             lambda t=tool: canvas.change_tool(t),
         )
-        b.setToolTip(label + " (" + key + ")")
+        decorate(owner, b, tool, True, f"{label} ({key}) · {tips[tool]}")
+        b.setProperty("toolKey", tool)
         b.setCheckable(True)
         tools.addButton(b)
         b.setChecked(tool == "brush")
         QShortcut(key, owner, activated=b.click)
+    if rail is None:
+        bar.addStretch()
     if rail is not None:
         rail.addStretch()
         bar = row()
@@ -510,10 +534,7 @@ def install_tools(owner, layout, canvas, body=False, rail=None):
     canvas.operation_box.setToolTip(
         "Lasso, đũa thần và chọn nhanh. Shift cộng, Alt trừ, Shift+Alt giao."
     )
-    canvas.operation_box.setEnabled(False)
     bar.addWidget(canvas.operation_box)
-    if rail is None:
-        bar = row()
 
     def number(label, low, high, value, suffix=""):
         n = QSpinBox()
@@ -530,6 +551,20 @@ def install_tools(owner, layout, canvas, body=False, rail=None):
     owner.soft_slider.valueChanged.connect(lambda v: setattr(canvas, "soft", v))
     canvas.tolerance = number("Dung sai", 0, 255, 22)
     canvas.tolerance.setToolTip("Độ lệch màu RGB cho Đũa thần và Quét nhanh")
+    context = QLabel()
+    bar.addWidget(context)
+
+    def show_options(tool):
+        brush = tool in ("brush", "erase")
+        owner.size_slider.setVisible(brush)
+        owner.soft_slider.setVisible(brush)
+        canvas.tolerance.setVisible(tool in ("quick", "wand"))
+        canvas.operation_box.setVisible(not brush and tool not in ("hand", "zoom"))
+        context.setText(tips[tool])
+        context.setVisible(tool in ("zoom", "hand", "polygon", "lasso", "body"))
+
+    canvas.show_options = show_options
+    show_options(canvas.tool)
     bar = row()
     effect = QComboBox()
     for action, label in [
@@ -557,7 +592,7 @@ def install_tools(owner, layout, canvas, body=False, rail=None):
     button(bar, "Đảo", invert).setToolTip("Ctrl+Shift+I")
     button(bar, "Bỏ chọn", clear).setToolTip("Ctrl+D")
     if body:
-        button(bar, "Vừa ảnh", canvas.fit)
+        decorate(owner, button(bar, "Vừa ảnh", canvas.fit), "fit", True, "Vừa khung · Ctrl+0")
     for key, fn in [
         ("Ctrl+D", clear),
         ("Ctrl+Shift+I", invert),

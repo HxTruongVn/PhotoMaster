@@ -3,8 +3,8 @@ from pathlib import Path
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtCore import Qt, QEvent
 from PySide6.QtTest import QTest
 from PIL import Image
 from photomaster.core.layers import LayerStack
@@ -16,6 +16,34 @@ original = LayerStack((1, 2), image.size)
 dlg = RegionEditor(None, image, original)
 dlg.show()
 app.processEvents()
+
+
+from photomaster.ui.icons import icon, decorate
+from photomaster.icon_catalog import FILES
+
+assert all(not icon(key).isNull() for key in FILES)
+tools = {b.property("toolKey"): b for b in dlg.findChildren(QPushButton) if b.property("toolKey")}
+assert len(tools) == 9 and all(
+    b.width() == 36 and b.height() == 36 and b.accessibleName() and not b.text() for b in tools.values()
+)
+assert not dlg.canvas.tolerance.isVisible() and dlg.size_slider.isVisible()
+tools["wand"].click()
+app.processEvents()
+assert dlg.canvas.tolerance.isVisible() and not dlg.size_slider.isVisible()
+app.sendEvent(tools["wand"], QEvent(QEvent.Enter))
+assert "Đũa thần (W)" in dlg.hint.text()
+app.sendEvent(tools["wand"], QEvent(QEvent.Leave))
+tools["zoom"].click()
+old = dlg.canvas.scale
+QTest.mouseClick(dlg.canvas, Qt.LeftButton, pos=dlg.canvas.rect().center())
+assert dlg.canvas.scale > old and not dlg.canvas.a.any()
+tools["hand"].click()
+assert not dlg.canvas.operation_box.isVisible()
+dlg.canvas.fit()
+tools["brush"].click()
+fallback = decorate(dlg, QPushButton("Cọ"), "missing_test", True)
+assert fallback.text() == "Cọ" and fallback.icon().isNull()
+print("PASS SVG catalog, compact tools, contextual controls, hover hints, zoom and text fallback")
 
 
 def stroke():

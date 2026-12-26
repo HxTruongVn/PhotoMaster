@@ -1,13 +1,13 @@
 from importlib.util import find_spec
 import os
 from pathlib import Path
-from photomaster.paths import icons
+from photomaster.icon_catalog import ROOT as ICONS, asset
+from .icons import icon
 
 from PySide6.QtCore import QRect, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QColor,
     QDesktopServices,
-    QIcon,
     QPainter,
     QPen,
 )
@@ -31,18 +31,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-ICONS = icons()
-
-
-def icon(key):
-    return QIcon(str(ICONS / (key + ".svg")))
-
-
 def button(text, key="", call=None, tip=""):
     b = QPushButton(text)
     if key:
         b.setIcon(icon(key))
         b.setIconSize(QSize(18, 18))
+        if not text and b.icon().isNull():
+            b.setText({"close":"×","undo":"↶","redo":"↷","settings":"⚙","plus":"+","minus":"−",
+                       "fit":"↔","reset":"↺"}.get(key,tip))
     b.setProperty("asset", key)
     b.setToolTip(tip or text)
     b.setAccessibleName(tip or text)
@@ -377,9 +373,9 @@ def build(w, local, specs, themes, group):
     w.save_defaults = button(
         "Lưu làm mặc định", tip="Ghi lại thiết lập hiện tại và tắt chế độ nhớ lần cuối"
     )
-    w.open_config = button("Thư mục JSON")
+    w.open_config = button("Thư mục JSON", "folder")
     row(options, w.save_defaults, w.open_config, button("Đóng", call=w.settings.accept))
-    w.pin_button = button("Ghim")
+    w.pin_button = button("Ghim", "pin")
     w.pin_button.setObjectName("pin")
     w.pin_button.setCheckable(True)
     w.settings_btn = button("", "settings", w.settings.exec, "Cài đặt")
@@ -412,7 +408,7 @@ def build(w, local, specs, themes, group):
         lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(ICONS))),
     )
     options.insertWidget(options.count() - 1, icons)
-    w.external_button = button("Ứng dụng ngoài", call=lambda: w.external_apps.exec())
+    w.external_button = button("Ứng dụng ngoài", "external", call=lambda: w.external_apps.exec())
     w.more = button("⋯", tip="Phiên chỉnh sửa và thông tin ảnh")
     w.more.setObjectName("more")
     w.bar_controls = [w.btn_pick_preview, w.filename, w.more, w.pin_button, w.settings_btn]
@@ -442,7 +438,7 @@ def build(w, local, specs, themes, group):
         left.addWidget(w.preview_kind)
     w.canvas = Canvas(w)
     left.addWidget(w.canvas, 1)
-    w.ps_render = button("Dựng thử", call=w._render_proof if local else w._ps_preview)
+    w.ps_render = button("Dựng thử", "proof", call=w._render_proof if local else w._ps_preview)
     w.compare_btn = button("So sánh", "compare", tip="Giữ để xem ảnh gốc")
     w.compare_btn.pressed.connect(lambda: w.compare(True))
     w.compare_btn.released.connect(lambda: w.compare(False))
@@ -480,12 +476,12 @@ def build(w, local, specs, themes, group):
     background = section(w, stack, "background", "Nền và mở rộng")
     color = section(w, stack, "color", "Màu sắc và ánh sáng", w.reset_color)
     regions = section(w, stack, "regions", "Chỉnh sửa vùng", expanded=False)
-    w.auto_btn = button("Tinh chỉnh và trang phục…", call=w.automatic_tools)
-    w.region_btn = button("Chỉnh vùng", call=w._edit_regions)
+    w.auto_btn = button("Tinh chỉnh và trang phục…", "clothes", call=w.automatic_tools)
+    w.region_btn = button("Chỉnh vùng", "lasso", call=w._edit_regions)
     regions.addWidget(w.auto_btn)
     regions.addWidget(w.region_btn)
     if not local:
-        w.import_mask_btn = button("Tạo lớp từ vùng chọn PS", call=w._import_ps_mask)
+        w.import_mask_btn = button("Tạo lớp từ vùng chọn PS", "mask", call=w._import_ps_mask)
         regions.addWidget(w.import_mask_btn)
     w.combo = QComboBox()
     w.combo.setEditable(True)
@@ -524,11 +520,11 @@ def build(w, local, specs, themes, group):
     w.frame_bg_row = group(["Trắng", "Xanh", "Tùy chỉnh"])
     w.bg_mode = w.frame_bg_row
     row(right, w.chk_cut, None, w.bg_mode)
-    w.edit_mask_btn = button("Sửa mask nền", call=w._edit_mask)
+    w.edit_mask_btn = button("Sửa mask nền", "brush", call=w._edit_mask)
     if local:
         right.addWidget(w.edit_mask_btn)
     else:
-        w.exchange_btn = button("Sửa mask trong PS…", call=w._edit_in_ps,
+        w.exchange_btn = button("Sửa mask trong PS…", "mask", call=w._edit_in_ps,
                                 tip="Chỉnh trên bản sao trong Photoshop và nhận lại mask")
         row(right, w.edit_mask_btn, w.exchange_btn)
     w.chk_cut.toggled.connect(w.edit_mask_btn.setEnabled)
@@ -537,7 +533,7 @@ def build(w, local, specs, themes, group):
             right,
             QLabel("Mô hình"),
             w.cut_engine,
-            button("Tải MODNet…", call=lambda: download_model(w)),
+            button("Tải MODNet…", "install", call=lambda: download_model(w)),
         ).setStretch(1, 1)
         w.chk_cut.toggled.connect(w.cut_engine.setEnabled)
     w.frame_hex = QFrame()
@@ -694,7 +690,7 @@ def build(w, local, specs, themes, group):
     w.review_btn.hide()
     w.chk_batch = QCheckBox("Hàng loạt")
     w.chk_batch.toggled.connect(w.batch_controls.setVisible)
-    w.btn_select_batch_dir = button("Nguồn…", call=w.select_batch_src_dir)
+    w.btn_select_batch_dir = button("Nguồn…", "folder", call=w.select_batch_src_dir)
     w.btn_select_batch_dir.hide()
     w.chk_batch.toggled.connect(lambda checked: w.toggle_batch_mode())
     w.chk_batch.toggled.connect(w.btn_select_batch_dir.setVisible)
@@ -776,7 +772,7 @@ QComboBox::down-arrow {image:url("@down");width:14px;height:14px;}
             "@canvas",
             "#e1e9f3" if theme["input_bg"] == "#ffffff" else theme["titlebar_hover"],
         )
-        .replace("@tick", (ICONS / "check.svg").as_posix())
-        .replace("@up", (ICONS / "up.svg").as_posix())
-        .replace("@down", (ICONS / "down.svg").as_posix())
+        .replace("@tick", (asset("check") or ICONS / "check.svg").as_posix())
+        .replace("@up", (asset("up") or ICONS / "up.svg").as_posix())
+        .replace("@down", (asset("down") or ICONS / "down.svg").as_posix())
     )

@@ -190,6 +190,13 @@ Mở Setup.cmd → Quản lý cài đặt…. Hãy đóng Photo Master trước 
    Nếu chuyển vị trí app, trỏ lại đường dẫn
    PhotoMaster_Photoshop.pyw trong Bridge. Gói này kèm Bridge 4.3.5.
 
+## Biểu tượng
+
+- **H** chọn Bàn tay, **Z** chọn Thu phóng. Bấm chuột trái để phóng, Alt + bấm để thu. Space và con lăn vẫn hoạt động. Rê chuột lên công cụ để đọc hướng dẫn và phím tắt.
+- Mở Cài đặt → Thư mục Icon. Các nhóm tools, regions, layers, actions lần lượt chứa công cụ, bộ phận, lớp và thao tác. Giữ các tệp gốc nếu muốn quay lại giao diện mặc định.
+- Thêm SVG nền trong suốt trong thư mục Icon, ưu tiên viewBox 0 0 24 24. Ví dụ đổi giá trị brush trong icons.json thành tools/co_rieng.svg. Chỉ dùng đường dẫn tương đối bên trong Icon. Khởi động lại app sau khi đổi. Biểu tượng công cụ được tô theo màu giao diện, logo giữ màu gốc. Khi thiếu biểu tượng, nút công cụ sẽ hiện tên.
+- Với bản nguồn, dùng Pull origin để lấy đủ thư mục. Nếu trình cập nhật cũ từ chối hai tệp JSON mới, dùng Setup.cmd trong bộ nguồn mới. Khi dùng bản đóng gói, các tệp cá nhân nằm ở thư mục Icon trong dữ liệu người dùng.
+
 ## Công cụ chọn vùng
 
 Chỉnh vùng và Sửa mask nền dùng cùng công cụ trong cả hai chế độ. Trong Chỉnh vùng, chọn Vùng chỉnh (đỏ) hoặc Bảo vệ (xanh). Mỗi lần chỉ hiện lớp phủ đang thao tác. Vùng bảo vệ bị loại khi tạo lớp. Bấm Q để ẩn hoặc hiện lớp phủ. Trong Sửa mask nền, Q chuyển giữa nền đã chọn và lớp phủ vùng xóa.

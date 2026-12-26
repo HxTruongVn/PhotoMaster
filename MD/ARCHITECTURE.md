@@ -76,3 +76,7 @@ ui/actions.py binds window shortcuts to existing buttons and session actions. It
 ## Selection editing
 
 Both renderers receive source-sized masks. core/selection.py combines masks, uses fixed-range connected RGB selection and refines edges. ui/mask_editor.py owns pointer mapping, paths, tile deltas and shared controls. ui/region_editor.py tracks protected and editable masks separately, interleaving tile swaps and layer snapshots in one undo sequence. Body picking uses cached analysis, including shoulder displacement when active. Only a confirmed layer affects output. The 1024 px effect preview, 1200 px contour and 1280 px quick sweep are display or sampling aids. No preview replaces the full-resolution source. No Bridge protocol change.
+
+## Icons
+
+photomaster/icon_catalog.py resolves relative SVG paths from Icon/icons.json without importing Qt. ui/icons.py caches themed pixmaps and supplies checked states and hover help. Keep existing flat SVG paths compatible. Qt dialogs use the parent theme when opened. The installer starts without Qt and uses Tk SVG support or bundled PNG data in Icon/setup.json. Frozen builds seed missing files recursively, preserving edits. The source updater permits only the two named JSON files in Icon.
