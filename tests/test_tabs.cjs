@@ -1,11 +1,11 @@
 const vm=require('vm'),assert=require('assert'),src=require('fs').readFileSync('PhotoMasterBridge/bridge_panel.js','utf8');
 (async()=>{
-const sent=[],timers=[],buttons={};
+const sent=[],timers=[],buttons={},status={};
 let socket,opens=0; const launched=[];
 class WS{constructor(){socket=this;this.readyState=1} send(x){sent.push(JSON.parse(x))}}
 WS.OPEN=1;WS.CONNECTING=0;
 const app={documents:[],open:async entry=>{opens++;app.activeDocument={id:1,name:'Ảnh 1.psd'};app.documents.push(app.activeDocument);return app.activeDocument}};
-let ctx={require:()=>({app,shell:{openPath:async path=>{launched.push(path);return ""}},core:{executeAsModal:async fn=>fn({})},storage:{localFileSystem:{getEntryWithUrl:async path=>({isFile:true})}},entrypoints:{setup(){}}}),document:{getElementById:id=>id.startsWith("btn")?{addEventListener:(event,fn)=>buttons[id]=fn}:null,addEventListener(){}},localStorage:{getItem:()=>null},WebSocket:WS,setTimeout:(fn,ms)=>{const t={fn,ms};timers.push(t);return t},clearTimeout:t=>{const i=timers.indexOf(t);if(i>=0)timers.splice(i,1)}};
+let ctx={require:()=>({app,shell:{openPath:async path=>{launched.push(path);return ""}},core:{executeAsModal:async fn=>fn({})},storage:{localFileSystem:{getEntryWithUrl:async path=>({isFile:true})}},entrypoints:{setup(){}}}),document:{getElementById:id=>id==="statusText"?status:id.startsWith("btn")?{addEventListener:(event,fn)=>buttons[id]=fn}:null,addEventListener(){}},localStorage:{getItem:()=>null},WebSocket:WS,setTimeout:(fn,ms)=>{const t={fn,ms};timers.push(t);return t},clearTimeout:t=>{const i=timers.indexOf(t);if(i>=0)timers.splice(i,1)}};
 const hostRequire=ctx.require;
 const modules={};
 ctx.require=function(id){
@@ -108,15 +108,13 @@ pong();
 assert.equal(exportsSent(),0);
 assert.equal(launched.length,1);
 closeApp();
-click("btnReconnect");
-const failed=socket;
-failed.readyState=WS.CONNECTING;
-click("btnReconnect");
-assert.equal(socket,failed);
-failed.onerror();
-failed.onclose();
-await settle();
+// Windows must be asked to launch directly inside the click, before any timer or error.
+const offlineClick=click("btnReconnect");
 assert.deepEqual(launched,[pickedPath,pickedPath]);
+await offlineClick;
+socket.readyState=WS.CONNECTING;
+await click("btnReconnect");
+assert.equal(launched.length,2);
 ready();
 assert.equal(exportsSent(),0);
 click("btnLaunchPy");
@@ -131,23 +129,44 @@ assert.equal(launched.length,3);
 ready();
 assert.equal(exportsSent(),0);
 assert.equal(showsSent(),1);
-click("btnLaunchPy"); // stale socket on the first button too
+click("btnLaunchPy");
 tick();
 await settle();
 assert.equal(launched.length,4);
 ready();
-assert.equal(exportsSent(),0);
-assert.equal(showsSent(),1);
 closeApp();
+tick(); // passive retry already in progress, no close/error event yet
+socket.readyState=WS.CONNECTING;
+const retry=click("btnReconnect");
+assert.equal(launched.length,5);
+await retry;
+ready();
 click("btnReconnect");
-ready(); // Python was already listening
-assert.equal(sent.at(-1).type,"ping");
-assert.equal(timers[0].ms,3000); // sync_path must not replace the pending pong deadline
+socket.onmessage({data:JSON.stringify({type:"sync_path",heartbeat:true,pyPath:"D:/untrusted.exe"})});
+assert.equal(timers[0].ms,3000);
 pong();
-assert.equal(launched.length,4);
+assert.equal(launched.length,5);
 assert.equal(exportsSent(),0);
 assert.equal(showsSent(),1);
 assert.equal(picks,0);
+closeApp();
+const shell=vm.runInNewContext("shell",ctx),openPath=shell.openPath;
+shell.openPath=async()=>"Launcher unavailable";
+await click("btnReconnect");
+assert.match(status.textContent,/Lỗi mở/);
+tick();
+socket.onerror();
+assert.match(status.textContent,/Lỗi mở/);
+shell.openPath=openPath;
+await click("btnReconnect");
+assert.equal(launched.length,6);
+vm.runInNewContext("fastUntil=Date.now()-1",ctx);
+socket.onerror();
+assert.match(status.textContent,/Chưa nhận phản hồi/);
+tick();
+ready();
+assert.match(status.textContent,/Đã kết nối/);
+assert.equal(exportsSent(),0);
 console.log("PASS panel buttons: reopen after close, stale OPEN, saved launcher, no duplicate F2 or picker");
 socket.readyState=3
 launched.length=0;

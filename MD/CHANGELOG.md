@@ -4,6 +4,8 @@
 
 ## Chưa phát hành
 
+- `fix(bridge)` Panel 4.3.5 · R2 gọi ứng dụng ngay khi bấm Kết nối lại lúc chưa kết nối. Giữ lỗi mở tệp trên panel và báo khi ứng dụng chưa phản hồi sau 10 giây.
+
 - `fix(keys)` Shift+F2 gọi Photo Master trong Photoshop trên Windows. F2 giữ lệnh xuất. Nút Mở Photo Master trên Bridge chỉ gọi cửa sổ. Giữ Shift khi đóng để tắt cả tiến trình chờ phím.
 
 - `fix(bridge)` Kết nối lại có thể mở lại ứng dụng đã chọn khi Photoshop vẫn chạy. Kiểm tra phản hồi trước khi gửi F2 và bỏ lệnh xuất nếu phải mở lại ứng dụng.

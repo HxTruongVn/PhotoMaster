@@ -28,6 +28,7 @@ async function tryStartup() {
 }
 let reconnectAttempts = 0;
 let isLaunchingPy = false;
+let launchError = "";
 let abortRequested = false;
 
 const dotEl = document.getElementById("dot");
@@ -138,6 +139,7 @@ async function launchPythonTool(forcePick=false, automatic=false) {
     return;
   }
   isLaunchingPy=true;
+  launchError="";
   try {
     // Use the path explicitly picked by the user even if UXP invalidated the
     // previous File object. Never take the launch target from sync_path.
@@ -172,7 +174,12 @@ async function launchPythonTool(forcePick=false, automatic=false) {
       reconnectAttempts=0;
       connectWs();
     }
-  } catch(err) { setUi("","Lỗi mở Photo Master",err.message||String(err)); addLog("Không mở được chương trình chính: "+(err.message||err),"error"); }
+  } catch(err) {
+    if (isWsOpen()) return;
+    launchError = err.message || String(err);
+    setUi("", "Lỗi mở Photo Master", launchError + " · Kiểm tra tệp trong Chọn Photo Master…");
+    addLog("Không mở được chương trình chính: " + launchError, "error");
+  }
   finally { isLaunchingPy=false; }
 }
 if (btnLaunchPy) btnLaunchPy.addEventListener("click",()=>launchPythonTool(false));
@@ -399,7 +406,13 @@ function showOrCheck() {
 }
 
 function reconnectApp() {
-  if (currentJob && isWsOpen()) {
+  // Request the saved launcher inside the user click, even during a passive
+  // CONNECTING attempt. Waiting for onerror can lose the original user action.
+  if (!isWsOpen()) {
+    pendingAction = null;
+    return launchPythonTool(false);
+  }
+  if (currentJob) {
     setUi("busy","Photoshop đang xử lý","Hãy chờ tác vụ hiện tại kết thúc.");
     return;
   }
@@ -409,8 +422,7 @@ function reconnectApp() {
   clearReconnectTimer();
   pendingAction = "connect";
   setUi("busy","Đang kiểm tra Photo Master…","Nếu ứng dụng đã đóng, Bridge sẽ mở lại.");
-  if (isWsOpen()) ping(ws);
-  else connectWs(); // reuse an in-flight handshake, or start one with a deadline
+  ping(ws);
 }
 
 function showApp() {
@@ -427,7 +439,7 @@ function connectWs() {
     return;
   }
 
-  setUi("busy", "Đang kết nối Photo Master...", `Cổng 127.0.0.1:8765 (lần ${reconnectAttempts + 1})`);
+  if (!launchError && !isLaunchingPy) setUi("busy", "Đang kết nối Photo Master...", `Cổng 127.0.0.1:8765 (lần ${reconnectAttempts + 1})`);
   let socketObj = null;
   try {
     socketObj = new WebSocket(WS_URL);
@@ -451,6 +463,7 @@ function connectWs() {
     reconnectAttempts = 0;
     autoPending = false;
     fastUntil = 0;
+    launchError = "";
     try { sendJson({type:"bridge_ready"}); }
     catch (_) { lost(socketObj,"Lỗi xác nhận kết nối"); return; }
     if (pendingAction === "connect") {
@@ -518,8 +531,14 @@ function connectWs() {
 function scheduleReconnect(reason) {
   if (reconnectTimer) return;
   reconnectAttempts += 1;
+  if (fastUntil && Date.now() >= fastUntil && !launchError) {
+    fastUntil = 0;
+    launchError = "Windows đã nhận yêu cầu nhưng sau 10 giây ứng dụng chưa kết nối.";
+    setUi("", "Chưa nhận phản hồi từ Photo Master", launchError + " Kiểm tra tệp chạy hoặc thử lại.");
+    addLog(launchError, "warn");
+  }
   const delayMs = Date.now() < fastUntil ? 400 : Math.min(4000, 1000 + (reconnectAttempts - 1) * 750);
-  setUi("", "Đang chờ ứng dụng (8765)...", `${reason} — thử lại sau ${(delayMs / 1000).toFixed(1)}s`);
+  if (!launchError && !isLaunchingPy) setUi("", "Đang chờ ứng dụng (8765)...", `${reason} — thử lại sau ${(delayMs / 1000).toFixed(1)}s`);
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
     connectWs();
@@ -529,5 +548,5 @@ function scheduleReconnect(reason) {
 if (btnReconnect) btnReconnect.addEventListener("click", reconnectApp);
 
 updatePyPathLabel(getSavedPyPath());
-addLog(`Panel khởi tạo; endpoint ${WS_URL}`);
+addLog(`Panel R2 khởi tạo; endpoint ${WS_URL}`);
 connectWs();

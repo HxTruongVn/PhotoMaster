@@ -81,7 +81,7 @@ Trước khi chạy hàng loạt, thử vài ảnh có nền, tóc và trang ph�
 
 | Hiện tượng | Kiểm tra |
 |---|---|
-| Mở lại app nhưng vẫn báo Chờ Photoshop | Bấm **Kết nối lại**. Bridge kiểm tra phản hồi và mở lại ứng dụng nếu cần, không gửi F2. Dùng **Chọn Photo Master…** khi thiết lập lần đầu hoặc đổi vị trí tệp chạy. |
+| Mở lại app nhưng vẫn báo Chờ Photoshop | Bấm **Kết nối lại**. Trên panel **4.3.5 · R2**, khi chưa kết nối, nút gọi tệp đã lưu ngay và không gửi F2. Nếu có lỗi, đọc dòng thông báo bên dưới trạng thái. Dùng **Chọn Photo Master…** khi thiết lập lần đầu hoặc đổi vị trí tệp chạy. |
 | Dựng thử không trả ảnh | Hoàn tất hoặc hủy Crop, Transform và hộp thoại đang mở. Kiểm tra tab nguồn, bấm **Lấy từ PS**, thử lại và ghi dòng trạng thái. |
 | Đang dừng kéo dài | Kiểm tra thư mục xuất trước khi chạy lại. Nếu cửa sổ vẫn bị khóa, ghi thời điểm và tác vụ cuối. Tránh đóng toàn bộ tiến trình Python. |
 | Setup không hoàn tất | Kiểm tra hộp thoại cấp quyền Windows và `setup.log`. Đóng Photoshop trước khi thay tệp Bridge. |

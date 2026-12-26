@@ -20,7 +20,7 @@ tasks:
 
 ### PM001 · Reopen Photo Master
 
-Node simulation in tests/test_tabs.cjs covers both buttons after close and stale OPEN, including duplicate clicks and no F2 on reconnect. Still verify on Windows with Photoshop. Test Shift+F2 after a normal close, Shift released before F2, minimization and Shift+close. Check for unintended exports, existing Photoshop Action shortcuts and listener shutdown. Use matching app and Bridge versions. Leave Photoshop and one document open. Close Photo Master, reopen it, then repeat three times. Include a cycle with the panel idle and one with a different active document.
+Node simulation in tests/test_tabs.cjs covers both buttons after close and stale OPEN, including duplicate clicks and no F2 on reconnect. R2 adds checks for a direct launch before socket events, failed openPath and a delayed app response. Still verify on Windows with Photoshop. Test Shift+F2 after a normal close, Shift released before F2, minimization and Shift+close. Check for unintended exports, existing Photoshop Action shortcuts and listener shutdown. Use matching app and Bridge versions. Leave Photoshop and one document open. Close Photo Master, reopen it, then repeat three times. Include a cycle with the panel idle and one with a different active document.
 
 **Pass** — The panel reconnects without restarting Photoshop. Lấy từ PS returns the active document each time. Record time to reconnect and whether manual intervention was needed.
 

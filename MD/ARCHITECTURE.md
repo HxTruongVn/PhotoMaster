@@ -48,7 +48,7 @@ Python hosts the local WebSocket server. The UXP panel connects as a client. Kee
 
 | Event | Behavior to trace |
 | --- | --- |
-| Restart Photo Master while PS remains open | Inspect PhotoMasterBridge/bridge_panel.js and photoshop/websocket_server.py. Connection timeout is 3.5 s, reconnect delay caps at 4 s. Negotiated idle checks use a 5 s interval and a 3 s pong deadline. A manual reconnect probes the current socket or opens one and can launch the user-selected app once on failure. The launch button sends show_app after a pong. Legacy trigger_run also only raises the window. Never trust sync_path as a launch target. |
+| Restart Photo Master while PS remains open | Inspect PhotoMasterBridge/bridge_panel.js and photoshop/websocket_server.py. Connection timeout is 3.5 s, reconnect delay caps at 4 s. Negotiated idle checks use a 5 s interval and a 3 s pong deadline. A manual reconnect probes an OPEN socket. Otherwise it requests the saved launcher directly within the click, even during a passive handshake. Preserve launch errors across background retries until a new launch or a successful connection. The launch button sends show_app after a pong. Legacy trigger_run also only raises the window. Never trust sync_path as a launch target. |
 | Photoshop is busy in Crop or Transform | Check modal handling before retrying. Keep source document identity across requests. |
 | Proof stalls | The 45 s proof limit applies after loading. Do not apply it to F2 exports. |
 | Cancel or lose the host | The UI can release after a 1.5 s grace period. Worker completion may occur later. Check job identity before accepting late results. |

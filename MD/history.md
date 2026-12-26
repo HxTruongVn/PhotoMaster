@@ -72,3 +72,7 @@ Sau khi đóng Photo Master, người dùng phải chọn lại tệp chạy vì
 ## 2026-12-26 · Tách gọi cửa sổ và xuất ảnh
 
 Nút mở trên panel từng gửi lệnh xuất khi app đã kết nối. Người dùng muốn gọi app bằng Shift+F2 mà không xuất nhầm. Panel chỉ gọi cửa sổ, F2 riêng vẫn xuất ảnh. Để Shift+F2 hoạt động sau khi đóng app, bản Windows giữ một tiến trình chờ phím trong phiên Photoshop. Giữ Shift khi đóng để bỏ qua bước này.
+
+## 2026-12-26 · Gọi trực tiếp từ nút Kết nối lại
+
+Sau [lần sửa đầu](https://github.com/HxTruongVn/PhotoMaster/commit/f78fd74a9d438883a2bb21d674b374faf935d1f1), người dùng vẫn gặp tình trạng bấm Kết nối lại mà app không mở. Trước đây yêu cầu mở khi chưa kết nối phải chờ sự kiện lỗi hoặc hết hạn WebSocket. Panel R2 gọi tệp đã chọn ngay trong lần bấm và giữ thông báo lỗi khi thử nối nền. Chưa xác nhận nguyên nhân trên máy người dùng.
