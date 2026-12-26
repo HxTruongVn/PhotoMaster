@@ -53,6 +53,10 @@ Python hosts the local WebSocket server. The UXP panel connects as a client. Kee
 | Proof stalls | The 45 s proof limit applies after loading. Do not apply it to F2 exports. |
 | Cancel or lose the host | The UI can release after a 1.5 s grace period. Worker completion may occur later. Check job identity before accepting late results. |
 
+## Expanded window
+
+Both modes share the five collapsible sections in ui/layout.py. ui/window.py switches the splitter to vertical below 850 logical pixels. ui/preferences.py persists panel_width and sections per profile. These layout choices stay outside image undo history and project files. Mini retains its separate 240 × 36 geometry.
+
 ## Persistent state
 
 - ui/preferences.py uses the Qt GenericConfigLocation under PhotoMaster. standalone.json and photoshop.json keep mode preferences separate. output.json stores shared output settings. external_apps.json records optional integrations.

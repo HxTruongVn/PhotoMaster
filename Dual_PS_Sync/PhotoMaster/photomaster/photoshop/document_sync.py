@@ -247,6 +247,7 @@ class DocumentSyncMixin:
         self.preview_kind.setText(
             "Bản cũ · Đợi Photoshop" if self.session.preview is not None else "Đang chờ Photoshop"
         )
+        self.lbl_checklist.show()
         self.lbl_checklist.setText("Hoàn tất thao tác trong PS rồi bấm Lấy từ PS")
         self.lbl_checklist.setStyleSheet("padding:8px;color:#854500;background:#fff1d3")
         self.set_status(self._busy_hint, "orange")
@@ -318,7 +319,7 @@ class DocumentSyncMixin:
         threading.Thread(target=_loop, daemon=True).start()
 
     def _on_uxp_connection(self, connected):
-        self.after(0, self.connection.setStyleSheet, "color:#0a8544" if connected else "color:#99520c")
+        self.after(0, self.update_connection_color, connected)
         self.after(
             0, self.connection.setText, "●  Photoshop · Đã kết nối" if connected else "●  Chờ Photoshop"
         )
@@ -369,6 +370,7 @@ class DocumentSyncMixin:
         self.canvas.current = self.canvas.original = None
         self.canvas.update()
         self.filename.setText("Chưa chọn ảnh")
+        self.lbl_checklist.hide()
         self.lbl_checklist.setText("Chờ ảnh từ Photoshop")
 
     def _finish_check(self, cancelled):
@@ -536,6 +538,7 @@ class DocumentSyncMixin:
                 self.canvas.current = self.canvas.original = None
                 self.canvas.update()
                 self.lbl_checklist.setStyleSheet("padding:8px;color:#854500;background:#fff1d3")
+                self.lbl_checklist.show()
                 self.lbl_checklist.setText("Chưa có bản xem trước")
                 self.set_status("Đã mở trong PS · Lỗi xem trước: " + error, "orange")
                 return

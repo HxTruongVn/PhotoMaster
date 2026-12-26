@@ -47,7 +47,7 @@ CHÂN DUNG 4.3.4
 
 Tích ô cạnh thanh trượt để tự tính. Mức 0% giữ nguyên ảnh. Màu da chỉnh độ bão hòa, không đổi tông màu. Sáng tóc chỉ nâng tóc tối. Vai 100% là mức bù theo độ lệch đo được.
 Kéo thanh rồi thả để áp dụng riêng mục đó. Dấu * đánh dấu mức tay khác 0. Tích lại để tính lại. Đặt lại trong nhóm Chân dung chỉ xóa bốn mức ở nhóm này.
-Nâng cao → Tinh chỉnh và trang phục cho phép xem trước khi kéo và nhập số chính xác. Hủy để bỏ thay đổi trong cửa sổ này.
+Chỉnh sửa vùng → Tinh chỉnh và trang phục cho phép xem trước khi kéo và nhập số chính xác. Hủy để bỏ thay đổi trong cửa sổ này.
 Hàng loạt hiển thị Auto thay cho số cố định. Khi kéo sang mức tay, mức đó áp dụng cho cả thư mục. Những mục còn tích vẫn tính riêng từng ảnh.
 
 QUY TẮC CHÂN DUNG · PHIÊN BẢN 1
@@ -102,9 +102,9 @@ Mở Setup.cmd → Quản lý cài đặt…. Hãy đóng Photo Master trước 
 
 ĐIỂM MỚI
 • Bật Vai, Sáng da, Màu da hoặc Tóc để tính riêng trên từng ảnh. Dấu * là
-  mức đặt tay. Vào Nâng cao → Tinh chỉnh và trang phục để đổi Auto hoặc mức tay.
+  mức đặt tay. Vào Chỉnh sửa vùng → Tinh chỉnh và trang phục để đổi Auto hoặc mức tay.
 • Nới biên áo từ 0 đến 15% chiều rộng ảnh. Chỉ mở rộng lên vùng được nhận là
-  nền, giữ vùng bảo vệ. Chỉnh vùng và Sửa mask nền cũng nằm trong Nâng cao.
+  nền, giữ vùng bảo vệ. Chỉnh vùng nằm trong Chỉnh sửa vùng. Sửa mask nền nằm trong Nền và mở rộng.
 • Ctrl+Z và Ctrl+Y cho khung, nền, lớp và mask đã áp dụng. Chuyển ảnh giữ
   tối đa ba nháp gần nhất, một nháp trên máy ít tài nguyên. Nháp mất khi thoát.
 • Dự án → Lưu chỉnh sửa ghi .pmproj gồm khung, DPI, màu nền, lớp và mask.
@@ -116,7 +116,7 @@ Mở Setup.cmd → Quản lý cài đặt…. Hãy đóng Photo Master trước 
 • IS-Net chỉ hiện khi đã có ONNX Runtime và tệp mô hình.
 
 CHỈNH TỰ ĐỘNG • DÙNG CHUNG CÁC VÙNG
-1. Mở ảnh → Nâng cao → Tinh chỉnh và trang phục. Hoặc bật Hàng loạt → Nguồn… → Nâng cao → Tinh chỉnh và trang phục.
+1. Mở ảnh → Chỉnh sửa vùng → Tinh chỉnh và trang phục. Hoặc bật Hàng loạt → Nguồn… → Chỉnh sửa vùng → Tinh chỉnh và trang phục.
    App tìm ảnh mẫu trong tối đa 5 tệp đầu, bỏ qua PSD/PSB khi xem nhanh
    trong thư mục. Có thể lấy trước ảnh mẫu từ PS. Nếu không có ảnh mẫu,
    vẫn thiết lập được thông số cho thư mục.
@@ -141,7 +141,7 @@ CHỈNH TỰ ĐỘNG • DÙNG CHUNG CÁC VÙNG
 6. Bấm Áp dụng cho ảnh đang mở hoặc Dùng cho thư mục rồi F2. Khi xử lý
    thư mục, giữ Tự phân vùng bật. Đổi ảnh đơn cần bấm Áp dụng
    lại nếu muốn dùng bộ thông số cũ. Dùng Đặt lại → Áp dụng để gỡ hiệu ứng.
-   Mở lại Nâng cao → Tinh chỉnh và trang phục để chỉnh cả bộ, không cộng dồn hiệu ứng.
+   Mở lại Chỉnh sửa vùng → Tinh chỉnh và trang phục để chỉnh cả bộ, không cộng dồn hiệu ứng.
 7. Lưu preset ghi JSON và đường dẫn tương đối tới PNG nếu cùng ổ đĩa.
    Khi di chuyển hãy giữ cấu trúc tương đối hoặc chọn lại thư mục PNG.
    Chỉnh vùng là công cụ thủ công bổ sung sau lớp tự động. Lớp thủ công
@@ -152,7 +152,7 @@ CHỈNH TỰ ĐỘNG • DÙNG CHUNG CÁC VÙNG
 PHÂN VÙNG TỰ ĐỘNG • ĐỘC LẬP VÀ PHOTOSHOP
 1. Bật Hàng loạt → Nguồn… → chọn thư mục. Chọn Lưu vào và bật Tự phân vùng
    (mặc định bật). Chỉ đọc các ảnh ở cấp đầu của thư mục.
-2. Trong Nâng cao → Tinh chỉnh và trang phục, Bão hòa áo 0% giữ nguyên màu. Giá trị âm giảm màu, dương tăng màu.
+2. Trong Chỉnh sửa vùng → Tinh chỉnh và trang phục, Bão hòa áo 0% giữ nguyên màu. Giá trị âm giảm màu, dương tăng màu.
    Tự động loại vùng đầu, tóc và cổ ước lượng khỏi thao tác này. Các điều
    chỉnh chung như độ sáng toàn ảnh, xoay và crop vẫn áp dụng như cũ.
    Chế độ Photoshop cần bật sRGB khi chỉnh màu áo. Nên thử vài ảnh trước.
@@ -182,13 +182,13 @@ PHÂN VÙNG TỰ ĐỘNG • ĐỘC LẬP VÀ PHOTOSHOP
    PhotoMaster_Photoshop.pyw trong Bridge. Gói này kèm Bridge 4.3.4.
 
 CHỈNH VÙNG TRÊN LỚP RIÊNG
-1. Mở ảnh hoặc Lấy từ PS. Chọn Nâng cao → Chỉnh vùng. Sửa mask nền vẫn là cọ tách nền.
+1. Mở ảnh hoặc Lấy từ PS. Chọn Chỉnh sửa vùng → Chỉnh vùng. Sửa mask nền vẫn là cọ tách nền.
 2. Tô vùng chỉnh bằng chuột trái, dùng chuột phải để bớt. Lăn chuột để phóng to.
    Tô Bảo vệ lên mặt, tóc hoặc cổ trước khi tạo lớp. Mọi điểm có nét bảo vệ
    được loại khỏi lớp mới. Cọ này không thay đổi các lớp đã tạo trước đó.
 3. Chọn Độ sáng, Độ bão hòa, Làm mịn hoặc Mẫu PNG. Với áo, dùng mẫu đã
    tách nền trong suốt. App co giãn mẫu vào khung bao vùng tô còn lại.
-   Để tự căn theo vai, hãy dùng Nâng cao → Tinh chỉnh và trang phục ở cửa sổ chính.
+   Để tự căn theo vai, hãy dùng Chỉnh sửa vùng → Tinh chỉnh và trang phục ở cửa sổ chính.
 4. Nhấn Tạo lớp và xem trước. Có thể tạo tiếp lớp khác từ hình đang thấy.
    Lớp điều chỉnh được tính lại khi lớp dưới thay đổi. Dùng Hiện, Độ đục,
    Xóa, Hoàn tác hoặc Làm lại. Giữ xem gốc để so sánh. Hủy bỏ các thay đổi
@@ -209,7 +209,7 @@ BẢN PHOTOSHOP 4.1 • ĐỒNG BỘ VÀ NHẬP MASK
   xuất ảnh hoặc bật Hàng loạt, app tạm dừng kiểm tra tự động. Lệnh đã gửi
   có thể hoàn tất trong PS, kết quả đồng bộ tự động đã hủy sẽ bị bỏ qua.
 • Dùng Lasso, Quick Selection hoặc công cụ khác để chọn vùng trong PS.
-  Giữ vùng chọn, chuyển sang app rồi bấm Nâng cao → Tạo lớp từ vùng chọn PS. Không cần bật
+  Giữ vùng chọn, chuyển sang app rồi bấm Chỉnh sửa vùng → Tạo lớp từ vùng chọn PS. Không cần bật
   Tách nền. Nếu đã ở Quick Mask, hãy thoát Quick Mask trước khi nhập.
   App đọc vùng chọn hiện hành, không tự chọn chủ thể và không xóa vùng trong PS.
 • Cửa sổ Chỉnh vùng tạo sẵn lớp Sao chép vùng. Tắt Xem vùng chọn màu đỏ
@@ -319,7 +319,7 @@ XEM NHANH TRONG PHOTOSHOP
   Nhấn Lấy từ PS nếu cần lấy lại ảnh ngay, kể cả khi lịch sử không đổi.
 
 SỬA VÙNG CHỌN
-Chọn Nâng cao → Sửa mask nền. Cả hai chế độ đều tô trên ảnh nguồn trước khi căn khung.
+Chọn Nền và mở rộng → Sửa mask nền. Cả hai chế độ đều tô trên ảnh nguồn trước khi căn khung.
 • + Giữ lại phục hồi tóc, tai hoặc vai bị thiếu. − Xóa nền loại phần nền còn sót.
 • Nhấn giữ chuột trái và tô. Chuột phải tạm đảo chức năng cọ. Chọn cỡ và độ mềm.
 • Lăn chuột để phóng ngay vị trí con trỏ. Giữ nút giữa để di chuyển ảnh.

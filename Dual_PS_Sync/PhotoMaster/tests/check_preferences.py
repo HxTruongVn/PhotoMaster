@@ -47,6 +47,10 @@ with (
     w.bg_mode._buttons["Tùy chỉnh"].click()
     w.hex_input.setText("FF8833")
     w.sld_dist.setValue(27)
+    w.sections["regions"].click()
+    w.body_box.moveSplitter(502, 1)
+    panel_width = w.panel_width
+    assert panel_width != 456
     w.output_dialog.restore(dict(paper="13×18", crop_print="test.pyw", kb=125, copies=3))
     w.physical.setChecked(True)
     w.hair_fit.setChecked(True)
@@ -60,6 +64,7 @@ with (
     w.close()
     w = opened()
     assert w.save_dir == str(dest)
+    assert w.sections["regions"].isChecked() and w.panel_width == panel_width
     assert w.hair_fit.isChecked() and w.physical.isChecked() and w.cut_engine.currentData() == 3
     assert (
         w._read_controls()["kb"] == 125

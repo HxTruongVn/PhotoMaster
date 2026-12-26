@@ -4,6 +4,8 @@
 
 ## Chưa phát hành
 
+- `feat(ui)` Gom công cụ vào năm nhóm có thể thu gọn, nhớ độ rộng bảng và thay menu Nâng cao bằng nút trong từng nhóm. Cho nhập mức chỉnh chân dung, nhấp đúp để đặt lại từng thanh và đặt lại khung riêng với màu.
+
 - [`3aba372`](https://github.com/HxTruongVn/PhotoMaster/commit/3aba3724929aa5323f4372f14b1311dde523821a) `docs(md)` Tập trung năm tài liệu trong `MD/` và liên kết từ trang chủ.
 - [`c179720`](https://github.com/HxTruongVn/PhotoMaster/commit/c17972050332a37b32857c69e4cbc612003c7e0b) `docs(readme)` Ghi lại lịch sử từ 2.0.0 đến 4.3.5.
 

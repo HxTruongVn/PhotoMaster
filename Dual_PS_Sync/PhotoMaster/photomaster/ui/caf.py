@@ -1,6 +1,14 @@
 """Inline settings for the current frame. No separate input or export path."""
 
-from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QLabel, QMessageBox, QWidget, QHBoxLayout
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
+    QLabel,
+    QMessageBox,
+    QWidget,
+    QHBoxLayout,
+    QSizePolicy,
+)
 from photomaster.caf.engines import ENGINES
 
 
@@ -50,6 +58,7 @@ def attach(w, right):
     for key, name in ENGINES.items():
         if key != "photoshop" or not w.local:
             w.caf_engine.addItem(name, key)
+    w.caf_engine.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
     w.caf_engine.setToolTip("Bộ xử lý khi xuất F2 hoặc Xem bằng PS")
     row(right, w.caf_enabled, w.caf_engine).setStretch(1, 1)
     panel = QWidget()

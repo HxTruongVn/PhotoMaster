@@ -81,6 +81,8 @@ def capture(w):
         mini_inset=w.mini_inset.value(),
         standard_maximized=w.standard_maximized if w.is_mini else w.isMaximized(),
         display_mode=w.display_mode.currentData(),
+        panel_width=w.panel_width,
+        sections={key: toggle.isChecked() for key, toggle in w.sections.items()},
         width=size.width(),
         height=size.height(),
         theme=w.current_theme,
@@ -105,6 +107,14 @@ def capture(w):
 def restore_controls(w, data):
     w.restoring = True
     try:
+        width = data.get("panel_width")
+        if type(width) is int and 390 <= width <= 30000:
+            w.panel_width = width
+        sections = data.get("sections")
+        if isinstance(sections, dict):
+            for key, toggle in w.sections.items():
+                if type(sections.get(key)) is bool:
+                    toggle.setChecked(sections[key])
         inset = data.get("mini_inset")
         if type(inset) is int and 0 <= inset <= 2000:
             w.mini_inset.setValue(inset)

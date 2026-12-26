@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSlider,
     QSpinBox,
+    QSplitter,
     QVBoxLayout,
     QWidget,
 )
@@ -64,8 +65,80 @@ def row(layout, *items):
 
 
 class Number(QSpinBox):
+    def display_value(self, n, dynamic=False):
+        from PySide6.QtCore import QSignalBlocker
+
+        with QSignalBlocker(self):
+            # Keep the real minimum (e.g. 0% shoulder balance) editable in batch mode.
+            if not hasattr(self, "_lower"):
+                self._lower = self.minimum()
+            self.setMinimum(self._lower - int(dynamic))
+            self.setSpecialValueText("Auto" if dynamic else "")
+            self.setValue(self.minimum() if dynamic else n)
+
     def setText(self, text):
         self.setValue(int(text))
+
+
+class Adjustment(QSlider):
+    def __init__(self, reset):
+        super().__init__(Qt.Horizontal)
+        self.reset = reset
+        self.setToolTip("Nhấp đúp để khôi phục giá trị mặc định")
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.reset()
+            event.accept()
+        else:
+            super().mouseDoubleClickEvent(event)
+
+    def wheelEvent(self, event):
+        # Scroll the panel without changing an adjustment under the pointer.
+        if self.hasFocus():
+            super().wheelEvent(event)
+        else:
+            event.ignore()
+
+
+def section(w, parent, key, title, reset=None, expanded=True):
+    head = QHBoxLayout()
+    head.setSpacing(4)
+    toggle = button(title)
+    toggle.setObjectName("section")
+    toggle.setCheckable(True)
+    toggle.setChecked(expanded)
+    w.sections[key] = toggle
+    head.addWidget(toggle, 1)
+    panel = QWidget()
+    inner = QVBoxLayout(panel)
+    inner.setContentsMargins(4, 3, 4, 7)
+    inner.setSpacing(6)
+    if reset:
+        clear = button("", "reset", reset, "Đặt lại " + title.lower())
+        head.addWidget(clear)
+        toggle.toggled.connect(clear.setVisible)
+        clear.setVisible(expanded)
+
+    def show(opened):
+        panel.setVisible(opened)
+        toggle.setText(("▾   " if opened else "▸   ") + title)
+
+    toggle.toggled.connect(show)
+    show(expanded)
+    parent.addLayout(head)
+    parent.addWidget(panel)
+    return inner
+
+
+def adjustment_grid(parent):
+    grid = QGridLayout()
+    grid.setHorizontalSpacing(9)
+    grid.setVerticalSpacing(4)
+    grid.setColumnMinimumWidth(0, 110)
+    grid.setColumnStretch(1, 1)
+    parent.addLayout(grid)
+    return grid
 
 
 class Canvas(QWidget):
@@ -90,11 +163,13 @@ class Canvas(QWidget):
         try:
             pix = self.original if self.compare else self.current
             if not pix:
-                p.setPen(QColor("#415e79"))
+                p.setPen(self.palette().windowText().color())
                 p.drawText(
                     self.rect(),
                     Qt.AlignCenter,
-                    "Mở ảnh để xem trước" if self.owner.local else "Bấm vào đây để lấy ảnh từ Photoshop",
+                    "Mở ảnh để xem trước"
+                    if self.owner.local
+                    else "Bấm vào đây để lấy ảnh từ Photoshop",
                 )
                 return
             size = pix.size().scaled(self.size(), Qt.KeepAspectRatio) * self.zoom
@@ -177,7 +252,7 @@ def build(w, local, specs, themes, group):
     w.connection = QLabel("●  Độc lập" if local else "●  Đang chờ Photoshop")
     w.connection.setMinimumWidth(0)
     w.connection.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-    w.connection.setStyleSheet("color:#168552" if local else "color:#98510a")
+    w.update_connection_color(local)
     w.btn_mini_run = button("Xuất ảnh  F2", "export", w.run_process)
     w.btn_mini_run.setObjectName("runButton")
     w.btn_mini_run.setFixedSize(146, 28)
@@ -241,7 +316,9 @@ def build(w, local, specs, themes, group):
             options.addWidget(opt)
             w.ps_options[key] = opt
         w.ps_options["srgb"].toggled.connect(w.ps_options["refine"].setEnabled)
-        w.ps_options["refine"].setToolTip("Áp dụng trong không gian sRGB. Tắt sRGB sẽ bỏ qua bước này.")
+        w.ps_options["refine"].setToolTip(
+            "Áp dụng trong không gian sRGB. Tắt sRGB sẽ bỏ qua bước này."
+        )
     if local:
         w.cut_engine = QComboBox()
         w.cut_engine.addItem("Chân dung · MediaPipe", 0)
@@ -358,15 +435,18 @@ def build(w, local, specs, themes, group):
         w.undo_btn,
         w.redo_btn,
     )
+    w.top_bar = bar
     bar.setStretch(2, 1)
     bar.setContentsMargins(16, 9, 16, 9)
-    body = QHBoxLayout()
+    body = QSplitter(Qt.Horizontal)
     w.body_box = body
-    body.setSpacing(0)
-    main.addLayout(body, 1)
+    w.panel_width = 456
+    body.setChildrenCollapsible(False)
+    body.setHandleWidth(6)
+    main.addWidget(body, 1)
     w.left = QFrame()
     w.left.setObjectName("canvas")
-    body.addWidget(w.left, 1)
+    body.addWidget(w.left)
     left = QVBoxLayout(w.left)
     left.setContentsMargins(12, 14, 12, 12)
     if not local:
@@ -377,24 +457,13 @@ def build(w, local, specs, themes, group):
         left.addWidget(w.preview_kind)
     w.canvas = Canvas(w)
     left.addWidget(w.canvas, 1)
-    advanced = button("Nâng cao")
-    advanced.setObjectName("blue")
-    menu = QMenu(advanced)
-    w.auto_btn = menu.addAction("Tinh chỉnh và trang phục…", w.automatic_tools)
-    w.region_btn = menu.addAction("Chỉnh vùng", lambda: w._edit_regions())
-    w.edit_mask_btn = menu.addAction("Sửa mask nền", w._edit_mask)
-    advanced.setMenu(menu)
     if not local:
-        w.import_mask_btn = menu.addAction("Tạo lớp từ vùng chọn PS", w._import_ps_mask)
         w.ps_render = button("Xem bằng PS", call=w._ps_preview)
-        row(left, w.ps_render, advanced)
-    else:
-        left.addWidget(advanced)
     compare = button("So sánh", "compare", tip="Giữ để xem ảnh gốc")
     compare.pressed.connect(lambda: w.compare(True))
     compare.released.connect(lambda: w.compare(False))
     w.percent = QLabel("100%")
-    row(
+    view_bar = row(
         left,
         None,
         compare,
@@ -404,17 +473,40 @@ def build(w, local, specs, themes, group):
         button("", "fit", lambda: w.canvas.adjust(0), "Vừa khung"),
         None,
     )
+    w.view_bar = view_bar
+    if not local:
+        view_bar.insertWidget(6, w.ps_render)
     scroll = QScrollArea()
     w.right_scroll = scroll
     scroll.setWidgetResizable(True)
     scroll.setFrameShape(QFrame.NoFrame)
     w.right = QWidget()
     scroll.setWidget(w.right)
-    scroll.setMinimumWidth(426)
-    body.addWidget(scroll, 1)
-    right = QVBoxLayout(w.right)
-    right.setContentsMargins(16, 14, 16, 12)
-    right.setSpacing(10)
+    body.addWidget(scroll)
+    body.setStretchFactor(0, 1)
+    body.setStretchFactor(1, 0)
+
+    def remember_width(*_):
+        if body.orientation() == Qt.Horizontal and not w.is_mini:
+            w.panel_width = body.sizes()[1]
+
+    body.splitterMoved.connect(remember_width)
+    stack = QVBoxLayout(w.right)
+    stack.setContentsMargins(9, 5, 9, 8)
+    stack.setSpacing(5)
+    w.sections = {}
+    right = section(w, stack, "spec", "Quy cách ảnh")
+    frame = section(w, stack, "frame", "Căn chỉnh", w._reset_tune_sliders)
+    background = section(w, stack, "background", "Nền và mở rộng")
+    color = section(w, stack, "color", "Màu sắc và ánh sáng", w.reset_color)
+    regions = section(w, stack, "regions", "Chỉnh sửa vùng", expanded=False)
+    w.auto_btn = button("Tinh chỉnh và trang phục…", call=w.automatic_tools)
+    w.region_btn = button("Chỉnh vùng", call=w._edit_regions)
+    regions.addWidget(w.auto_btn)
+    regions.addWidget(w.region_btn)
+    if not local:
+        w.import_mask_btn = button("Tạo lớp từ vùng chọn PS", call=w._import_ps_mask)
+        regions.addWidget(w.import_mask_btn)
     w.combo = QComboBox()
     w.combo.setEditable(True)
     w.combo.setInsertPolicy(QComboBox.NoInsert)
@@ -436,9 +528,10 @@ def build(w, local, specs, themes, group):
     w.hair_fit.setToolTip(
         "Chừa khoảng 10% phía trên tóc nếu nhận diện được. Tắt để chỉnh độ cao bằng tay."
     )
-    row(right, w.physical, w.hair_fit, button("Ảnh số…", call=w.output_dialog.exec))
+    row(right, w.physical, None, button("Ảnh số…", call=w.output_dialog.exec))
     for control in (w.physical, w.hair_fit):
         control.toggled.connect(w._on_tune_preview_changed)
+    right = background
     w.chk_cut = QCheckBox("Tách nền")
     w.chk_cut.setChecked(True)
     from .caf import attach
@@ -451,10 +544,15 @@ def build(w, local, specs, themes, group):
     w.frame_bg_row = group(["Trắng", "Xanh", "Tùy chỉnh"])
     w.bg_mode = w.frame_bg_row
     row(right, w.chk_cut, None, w.bg_mode)
-    attach(w, right)
+    w.edit_mask_btn = button("Sửa mask nền", call=w._edit_mask)
+    right.addWidget(w.edit_mask_btn)
+    w.chk_cut.toggled.connect(w.edit_mask_btn.setEnabled)
     if local:
         row(
-            right, QLabel("Mô hình"), w.cut_engine, button("Tải MODNet…", call=lambda: download_model(w))
+            right,
+            QLabel("Mô hình"),
+            w.cut_engine,
+            button("Tải MODNet…", call=lambda: download_model(w)),
         ).setStretch(1, 1)
         w.chk_cut.toggled.connect(w.cut_engine.setEnabled)
     w.frame_hex = QFrame()
@@ -468,10 +566,12 @@ def build(w, local, specs, themes, group):
     w.bg_mode.currentTextChanged.connect(w.toggle_bg_mode)
     w.chk_cut.toggled.connect(w.bg_mode.setEnabled)
     w.chk_cut.toggled.connect(w.frame_hex.setEnabled)
-    line = QFrame()
-    line.setFixedHeight(1)
-    line.setStyleSheet("background:#b6c4d4")
-    right.addWidget(line, 0)
+    attach(w, right)
+    w.chk_auto_level = QCheckBox("Tự cân góc xoay")
+    w.chk_auto_level.setChecked(True)
+    row(frame, w.hair_fit, None, w.chk_auto_level)
+    framing = adjustment_grid(frame)
+    colors = adjustment_grid(color)
     w.modes = {}
     w.portrait_sliders = {}
     w.portrait_values = {}
@@ -479,17 +579,10 @@ def build(w, local, specs, themes, group):
 
     w.portrait_hint = QLabel()
     w.portrait_hint.setWordWrap(True)
-    portrait = QGridLayout()
-    portrait.setColumnStretch(1, 1)
-    row(
-        right,
-        QLabel("<b>Chân dung · Tự động</b>"),
-        None,
-        button("Đặt lại", "reset", w.reset_portrait),
-    )
+    color.addWidget(w.portrait_hint)
     for i, (key, name) in enumerate(
         [
-            ("balance", "Vai"),
+            ("balance", "Cân vai"),
             ("light", "Sáng da"),
             ("saturation", "Màu da"),
             ("hair", "Sáng tóc"),
@@ -499,35 +592,26 @@ def build(w, local, specs, themes, group):
         ctrl.setProperty("base", name)
         ctrl.clicked.connect(lambda checked, k=key: w.toggle_auto(k, checked))
         w.modes[key] = ctrl
-        slider = QSlider(Qt.Horizontal)
+        slider = Adjustment(lambda k=key: w.tune_portrait(k, 0))
         slider.setRange(*LIMITS[key])
         slider.setAccessibleName(name)
         slider.setTracking(False)
-        value = QLabel("0%")
-        value.setFixedWidth(58)
-        value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        slider.sliderMoved.connect(lambda n, label=value: label.setText(f"{n}%"))
+        value = Number()
+        value.setRange(*LIMITS[key])
+        value.setSuffix("%")
+        value.setKeyboardTracking(False)
+        value.setAccessibleName(name)
+        value.setFixedWidth(78)
+        value.valueChanged.connect(lambda n, k=key: w.tune_portrait(k, n))
+        slider.sliderMoved.connect(lambda n, field=value: field.display_value(n))
         slider.valueChanged.connect(lambda n, k=key: w.tune_portrait(k, n))
+        slider.sliderReleased.connect(w.refresh_edits, Qt.QueuedConnection)
         w.portrait_sliders[key] = slider
         w.portrait_values[key] = value
-        portrait.addWidget(ctrl, i, 0)
-        portrait.addWidget(slider, i, 1)
-        portrait.addWidget(value, i, 2)
-    right.addLayout(portrait)
-    right.addWidget(w.portrait_hint)
-    heading = QLabel("Căn chỉnh")
-    heading.setStyleSheet("font-size:19px;font-weight:bold")
-    row(
-        right,
-        heading,
-        None,
-        button("Đặt lại căn khung", "reset", w._reset_tune_sliders),
-    )
-    w.chk_auto_level = QCheckBox("Tự cân bằng góc xoay")
-    w.chk_auto_level.setChecked(True)
-    right.addWidget(w.chk_auto_level)
-    grid = QGridLayout()
-    grid.setSpacing(10)
+        grid, pos = (framing, 4) if key == "balance" else (colors, i + 1)
+        grid.addWidget(ctrl, pos, 0)
+        grid.addWidget(slider, pos, 1)
+        grid.addWidget(value, pos, 2)
     w.sliders = []
     for i, (attr, name, lo, hi, val, unit, lbl) in enumerate(
         [
@@ -539,10 +623,12 @@ def build(w, local, specs, themes, group):
             ("contrast_tune", "Tương phản", -50, 50, 0, "", "contrast"),
         ]
     ):
-        slider = QSlider(Qt.Horizontal)
+        grid = framing if i < 4 else colors
+        slider = Adjustment(lambda k=attr: w.reset_adjustment(k))
         spin = Number()
+        spin.setKeyboardTracking(False)
         spin.setSuffix(unit)
-        spin.setFixedWidth(76)
+        spin.setFixedWidth(78)
         for ctrl in (slider, spin):
             ctrl.setRange(lo, hi)
             ctrl.setValue(val)
@@ -551,21 +637,29 @@ def build(w, local, specs, themes, group):
         setattr(w, "lbl_" + lbl + "_val", spin)
         w.sliders.append(slider)
         slider.valueChanged.connect(spin.setValue)
-        spin.valueChanged.connect(slider.setValue)
+        if attr == "y":
+
+            def set_height(n):
+                if n != w.sld_y.value() and not w.restoring:
+                    w.hair_fit.setChecked(False)
+                w.sld_y.setValue(n)
+
+            spin.valueChanged.connect(set_height)
+        else:
+            spin.valueChanged.connect(slider.setValue)
         if i == 3:
             slider.valueChanged.connect(w._on_manual_rot_changed)
         slider.valueChanged.connect(w._on_tune_preview_changed)
         slider.valueChanged.connect(w.queue_history)
         slider.sliderReleased.connect(w.record)
+        i = i if i < 4 else i - 4
         grid.addWidget(QLabel(name), i, 0)
         grid.addWidget(slider, i, 1)
         grid.addWidget(spin, i, 2)
     for toggle in (w.hair_fit, w.physical, w.repair):
         toggle.toggled.connect(w.queue_history)
     w.sld_y.sliderPressed.connect(lambda: w.hair_fit.setChecked(False))
-    w.hair_fit.toggled.connect(w.lbl_y_val.setDisabled)
-    grid.setColumnStretch(1, 1)
-    right.addLayout(grid, 5)
+
     w.chk_auto_level.toggled.connect(w._on_auto_level_toggled)
     w.chk_auto_level.toggled.connect(w.queue_history)
     w.combo.currentTextChanged.connect(w.sync_preset)
@@ -578,7 +672,9 @@ def build(w, local, specs, themes, group):
         signal.connect(w.queue_history)
     w.lbl_checklist = QLabel("Chờ ảnh để kiểm tra khung")
     w.lbl_checklist.setWordWrap(True)
-    right.addWidget(w.lbl_checklist)
+    stack.addStretch(1)
+    left.insertWidget(0, w.lbl_checklist)
+    w.lbl_checklist.hide()
     w.btn = button("Xuất ảnh   F2", "export", w.run_process)
     w.btn.setObjectName("runButton")
     w.btn.setMinimumHeight(42)
@@ -590,12 +686,16 @@ def build(w, local, specs, themes, group):
     controls.setContentsMargins(15, 3, 15, 0)
     w.auto_regions = QCheckBox("Tự phân vùng")
     w.auto_regions.setChecked(True)
-    w.auto_regions.setToolTip("Lần đầu tải khoảng 16 MB. Chỉ kiểm tra các vùng cần cho hiệu ứng đã bật.")
+    w.auto_regions.setToolTip(
+        "Lần đầu tải khoảng 16 MB. Chỉ kiểm tra các vùng cần cho hiệu ứng đã bật."
+    )
     w.save_regions = QCheckBox("Lưu mask PNG")
     w.recipe_label = QLabel("Chưa chọn hiệu ứng")
     options.insertWidget(options.count() - 1, w.save_regions)
     w.strict_regions = QCheckBox("Lọc nghiêm ngặt")
-    w.strict_regions.setToolTip("Chuyển ảnh có bất kỳ cảnh báo phân vùng nào sang danh sách kiểm tra")
+    w.strict_regions.setToolTip(
+        "Chuyển ảnh có bất kỳ cảnh báo phân vùng nào sang danh sách kiểm tra"
+    )
     w.auto_regions.toggled.connect(w.strict_regions.setEnabled)
     for ctrl in (w.auto_regions, w.strict_regions, w.recipe_label):
         controls.addWidget(ctrl)
@@ -657,6 +757,11 @@ def style(theme):
 QWidget {font-family:'Segoe UI','DejaVu Sans'; font-size:14px; color:@text; background:@bg;}
 QFrame#titleBar {background:@bar;}
 QFrame#canvas {background:@canvas;}
+QSplitter::handle {background:@border;}
+QSplitter::handle:hover {background:#1674d6;}
+QPushButton#section {text-align:left;font-weight:bold;background:@bar;border:1px solid @bar;}
+QPushButton#section:hover {border-color:#1674d6;}
+QDoubleSpinBox {background:@input;border:1px solid @border;border-radius:5px;padding:4px;}
 QLabel,QCheckBox,QSlider {background:transparent;}
 QPushButton,QLineEdit,QSpinBox,QComboBox {border:1px solid @border;border-radius:5px;padding:5px 9px;background:@input;min-height:19px;}
 QPushButton:hover {border-color:#1674d6;background:@bar;}
@@ -671,9 +776,9 @@ QSlider::sub-page:horizontal {background:#076bc8;border-radius:2px;}
 QSlider::handle:horizontal {width:16px;background:#066ccf;margin:-6px 0;border-radius:8px;}
 QCheckBox::indicator {background:@input;border:1px solid #98abc0;width:17px;height:17px;border-radius:4px;}
 QCheckBox::indicator:checked {background:#006bca;image:url("@tick");}
-QSpinBox::up-button,QSpinBox::down-button {width:18px;height:13px;border:none;}
-QSpinBox::up-arrow {image:url("@up");width:11px;height:10px;}
-QSpinBox::down-arrow {image:url("@down");width:11px;height:10px;}
+QDoubleSpinBox::up-button,QDoubleSpinBox::down-button,QSpinBox::up-button,QSpinBox::down-button {width:18px;height:13px;border:none;}
+QDoubleSpinBox::up-arrow,QSpinBox::up-arrow {image:url("@up");width:11px;height:10px;}
+QDoubleSpinBox::down-arrow,QSpinBox::down-arrow {image:url("@down");width:11px;height:10px;}
 QComboBox::drop-down {border:none;width:21px;}
 QComboBox::down-arrow {image:url("@down");width:14px;height:14px;}
 """.replace("@text", theme["text"])

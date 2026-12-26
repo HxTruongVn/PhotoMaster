@@ -47,3 +47,7 @@ Sau phản ánh cửa sổ kẹt ở “Đang dừng” và không kết nối l
 Git lưu thay đổi từng dòng. [CHANGELOG](CHANGELOG.md) ghi chức năng và lỗi đã xử lý theo phiên bản. Tệp này giữ bối cảnh để người tiếp quản hiểu tại sao một phương án được chọn hoặc thay thế.
 
 Khi có quyết định quan trọng, thêm mục mới ở cuối với ngày hoặc phiên bản, vấn đề thực tế, phương án đã chọn, hệ quả và bằng chứng nếu có. Nếu đổi hướng, dẫn lại mục cũ và ghi lý do. Giữ ý tưởng chưa triển khai tách khỏi hành vi đã có trong mã.
+
+## 2026-12-26 · Gom công cụ theo thao tác
+
+Trước đây người dùng bật tách nền ở bên phải rồi phải tìm cọ sửa mặt nạ trong menu dưới ảnh. Cửa sổ lớn còn kéo dài các thanh trượt đến gần nửa màn hình. Hai chế độ nay dùng chung năm nhóm thu gọn được, cho phép kéo vạch chia để ưu tiên ảnh. Các thao tác xem nằm dưới ảnh. Căn khung và chỉnh màu có nút đặt lại riêng để giữ phần việc đã hoàn tất. Mini giữ kích thước 240 × 36.

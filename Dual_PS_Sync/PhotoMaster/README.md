@@ -47,7 +47,7 @@ CẢI TIẾN TỪ 4.2.0
 
 Tích ô cạnh thanh trượt để tự tính. Mức 0% giữ nguyên ảnh. Màu da chỉnh độ bão hòa, không đổi tông màu. Sáng tóc chỉ nâng tóc tối. Vai 100% là mức bù theo độ lệch đo được.
 Kéo thanh rồi thả để áp dụng riêng mục đó. Dấu * đánh dấu mức tay khác 0. Tích lại để tính lại. Đặt lại trong nhóm Chân dung chỉ xóa bốn mức ở nhóm này.
-Nâng cao → Tinh chỉnh và trang phục cho phép xem trước khi kéo và nhập số chính xác. Hủy để bỏ thay đổi trong cửa sổ này.
+Chỉnh sửa vùng → Tinh chỉnh và trang phục cho phép xem trước khi kéo và nhập số chính xác. Hủy để bỏ thay đổi trong cửa sổ này.
 Hàng loạt hiển thị Auto thay cho số cố định. Khi kéo sang mức tay, mức đó áp dụng cho cả thư mục. Những mục còn tích vẫn tính riêng từng ảnh.
 
 ## QUY TẮC CHÂN DUNG · PHIÊN BẢN 1
@@ -115,7 +115,7 @@ Mở **Setup.cmd → Quản lý cài đặt…**. Hãy đóng Photo Master trư�
 ## Thử nhanh
 
 1. Mở một ảnh chân dung. Bật từng ô Vai, Sáng da, Màu da, Tóc. Lần đầu phân vùng cần Internet để tải khoảng 16 MB. Nếu kết quả đã nằm trong khoảng mục tiêu, hiệu ứng có thể bằng 0.
-2. Chọn **Nâng cao** để tinh chỉnh, ghép mẫu áo PNG, chỉnh lớp, sửa mask nền hoặc nhập vùng chọn Photoshop. Giữ Auto cho các trường cần tính lại trên từng ảnh. Nới biên áo có giá trị mặc định 4% chiều rộng ảnh.
+2. Chọn **Chỉnh sửa vùng** để tinh chỉnh, ghép mẫu áo PNG, chỉnh lớp hoặc nhập vùng chọn Photoshop. Mở **Nền và mở rộng** để sửa mask nền. Giữ Auto cho các trường cần tính lại trên từng ảnh. Nới biên áo có giá trị mặc định 4% chiều rộng ảnh.
 3. Chọn **Dự án** để lưu .pmproj. Khi mở lại, nạp đúng ảnh gốc trước. Tệp dự án chứa các phần ảnh đã chỉnh và mask, cần giữ riêng tư. Để chỉnh lại mẫu trang phục, giữ cả PNG gốc.
 4. Với thư mục, bật Hàng loạt, chọn Nguồn và bật Tự phân vùng. Chọn hiệu ứng rồi nhấn F2. Lọc nghiêm ngặt chuyển mọi ảnh có cảnh báo sang danh sách kiểm tra. Cài đặt chứa tùy chọn lưu mask phân vùng và thư mục Icon.
 

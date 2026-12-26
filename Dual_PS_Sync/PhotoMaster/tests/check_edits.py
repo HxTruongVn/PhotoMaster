@@ -74,7 +74,14 @@ with (
     w.portrait_sliders["light"].setValue(7)
     assert w.recipe.light == 7 and w.recipe.auto == ("saturation",)
     assert w.portrait_values["light"].text() == "7%"
-    w.portrait_sliders["light"].setValue(12)
+    w.portrait_values["light"].setValue(12)
+    assert w.recipe.light == 12 and w.recipe.auto == ("saturation",)
+    slider = w.portrait_sliders["light"]
+    slider.setSliderDown(True)
+    slider.setSliderPosition(13)
+    slider.setSliderDown(False)
+    app.processEvents()
+    assert w.recipe.light == 13 and w.portrait_values["light"].text() == "13%"
     w.portrait_sliders["light"].setValue(7)
     from photomaster.core.portrait_tools import build
 

@@ -28,6 +28,20 @@ Photo Master căn ảnh chân dung theo mắt, chỉnh vùng, thay nền và xu�
 4. Mở Photoshop và chọn đúng `PhotoMaster_Photoshop.pyw` trong Bridge. Chọn lại nếu đã di chuyển thư mục. Khi Bridge báo đã kết nối, nút chính có thể kích hoạt F2.
 5. Khi cập nhật bản làm việc, đóng app và dùng **Fetch origin → Pull origin**. Nếu mã Bridge thay đổi, cập nhật cả plugin đã cài. Nếu dùng bản cài riêng, xem [hướng dẫn bảo trì](../Dual_PS_Sync/PhotoMaster/README.md).
 
+## Bảng chỉnh ảnh
+
+Kéo vạch phân cách để đổi độ rộng bảng. Nhấn tên nhóm để thu gọn hoặc mở. Khi cửa sổ hẹp dưới 850 px, bảng chuyển xuống dưới ảnh. Bật **Nhớ thiết lập lần dùng cuối** để giữ độ rộng và các nhóm đang mở.
+
+| Nhóm | Công cụ |
+|---|---|
+| Quy cách ảnh | Khổ ảnh, DPI, in đúng mm và ảnh số |
+| Căn chỉnh | Căn đỉnh tóc, góc xoay, tỉ lệ và vị trí mặt, cân vai |
+| Nền và mở rộng | Tách nền, màu, sửa mask nền và bù mép CAF |
+| Màu sắc và ánh sáng | Độ sáng, tương phản, sáng da, màu da và sáng tóc |
+| Chỉnh sửa vùng | Trang phục, chỉnh lớp và nhập vùng chọn khi dùng Photoshop |
+
+Tích ô cạnh Cân vai, Sáng da, Màu da hoặc Sáng tóc để tính tự động. Kéo thanh hoặc nhập số để chỉnh tay từng mục. Nhấp đúp thanh trượt để về mặc định. Nút đặt lại ở Căn chỉnh và Màu sắc chỉ tác động đến nhóm tương ứng. Các lệnh So sánh, thu phóng, vừa khung và Xem bằng PS nằm dưới ảnh.
+
 ## Xuất thử một ảnh
 
 1. Chọn ảnh có một khuôn mặt. Đặt khổ, DPI và **In đúng mm** nếu cần quy đổi kích thước vật lý. Ví dụ 4 × 6 cm ở 300 DPI cho khoảng 472 × 709 px.

@@ -150,14 +150,23 @@ class StudioWindow(EditMixin, QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, "body_box") and not self.is_mini:
-            from PySide6.QtWidgets import QBoxLayout
-
-            compact = event.size().width() < 810
-            self.body_box.setDirection(QBoxLayout.TopToBottom if compact else QBoxLayout.LeftToRight)
+            compact = event.size().width() < 850
+            narrow = event.size().width() < 615
+            self.top_bar.setContentsMargins(*((5, 6, 5, 6) if narrow else (16, 9, 16, 9)))
+            self.top_bar.setSpacing(4 if narrow else 8)
+            self.external_button.setText("App ngoài" if narrow else "Ứng dụng ngoài")
+            self.view_bar.setSpacing(4 if narrow else 8)
+            self.body_box.setOrientation(Qt.Vertical if compact else Qt.Horizontal)
             self.canvas.setMinimumHeight(110 if compact else 200)
             self.right_scroll.setMinimumHeight(110 if compact else 0)
-            self.right_scroll.setMinimumWidth(0 if compact else 405)
+            self.right_scroll.setMinimumWidth(0 if compact else 390)
             self.left.layout().setContentsMargins(*((6, 4, 6, 4) if compact else (12, 14, 12, 12)))
+            if compact:
+                height = self.body_box.height()
+                self.body_box.setSizes([height // 2, height // 2])
+            else:
+                width = min(self.panel_width, event.size().width() - 430)
+                self.body_box.setSizes([self.body_box.width() - width - 6, width])
 
     def eventFilter(self, watched, event):
         if watched is self.title_bar:
@@ -197,7 +206,14 @@ class StudioWindow(EditMixin, QWidget):
                 milliseconds, lambda: callback(*args) if not _APP_CLOSING.is_set() else None
             )
 
+    def update_connection_color(self, connected):
+        self._connected = connected
+        dark = self.current_theme != "Sáng"
+        ok, waiting = ("#84e5b9", "#ffce86") if dark else ("#147044", "#904200")
+        self.connection.setStyleSheet("color:" + (ok if connected else waiting))
+
     def set_status(self, text, color="gray"):
+        self._status_color = color
         colors = {
             "gray": "#aaaaaa",
             "blue": "#3498db",
@@ -285,6 +301,8 @@ class StudioWindow(EditMixin, QWidget):
         if theme_name in THEMES:
             self.current_theme = theme_name
             self.apply_style()
+            self.update_connection_color(getattr(self, "_connected", self.local))
+            self.set_status(self.status.text(), getattr(self, "_status_color", "gray"))
 
     def _compute_auto_rotation_deg(self, lm):
         return auto_rotation(lm)
@@ -312,6 +330,8 @@ class StudioWindow(EditMixin, QWidget):
 
     def _on_manual_rot_changed(self, _value):
         self.session.rotation_overridden = True
+        if not self.restoring:
+            self.chk_auto_level.setChecked(False)
 
     def _accept_preview(self, small_rgb, lm_data):
         if not self.local:
@@ -330,11 +350,12 @@ class StudioWindow(EditMixin, QWidget):
         self.record()
         self._on_tune_preview_changed()
 
-    def _reset_tune_sliders(self):
+    def reset_adjustment(self, key=None):
         spec = self._get_base_preset_spec()
         init_dist = int(round(spec["dist"] * 100))
         init_y = int(round(spec["y"] * 100))
-        self.session.rotation_overridden = False
+        if key in (None, "rot_tune"):
+            self.session.rotation_overridden = False
         init_rot = (
             self._compute_auto_rotation_deg(self.session.landmarks)
             if self.chk_auto_level.isChecked()
@@ -350,12 +371,20 @@ class StudioWindow(EditMixin, QWidget):
             (self.sld_contrast_tune, self.lbl_contrast_val, 0),
         )
         for sld, lbl, val in updates:
+            if key is None and sld in (self.sld_bright_tune, self.sld_contrast_tune):
+                continue
+            if key is not None and sld is not getattr(self, "sld_" + key):
+                continue
             sld.blockSignals(True)
             sld.setValue(val)
             sld.blockSignals(False)
             lbl.setText(str(val))
         self.record()
         self._on_tune_preview_changed()
+
+    def _reset_tune_sliders(self):
+        self.reset_adjustment()
+        self.reset_portrait(("balance",))
 
     def _get_base_preset_spec(self, choice_text=None, dpi_val=None):
         choice = (choice_text if choice_text is not None else self.combo.currentText()).strip()
@@ -439,6 +468,7 @@ class StudioWindow(EditMixin, QWidget):
             if ok
             else "Kiểm tra: " + (", ".join(failed) or "kích thước")
         )
+        self.lbl_checklist.show()
         self.lbl_checklist.setText(summary)
         self.lbl_checklist.setStyleSheet(
             "padding:8px;border-radius:6px;color:#166444;background:#dcf9ec"

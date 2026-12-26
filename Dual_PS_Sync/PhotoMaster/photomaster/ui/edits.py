@@ -159,7 +159,7 @@ class EditMixin:
             slider.setValue(n)
             slider.blockSignals(blocked)
             dynamic = batch and name in r.auto
-            self.portrait_values[name].setText("Auto" if dynamic else f"{n}%")
+            self.portrait_values[name].display_value(n, dynamic)
             if not dynamic and name in r.auto and n == 0:
                 neutral.append(ctrl.property("base"))
         self.portrait_hint.setText(
@@ -196,10 +196,18 @@ class EditMixin:
         self.automatic_tools(replace(self.recipe, auto=active, **changes))
         self.refresh_edits()
 
-    def reset_portrait(self):
-        if self.recipe.auto or any(getattr(self.recipe, k) for k in self.modes):
-            self.automatic_tools(replace(self.recipe, auto=(), **dict.fromkeys(self.modes, 0)))
+    def reset_portrait(self, keys=None):
+        keys = self.modes if keys is None else keys
+        if any(k in self.recipe.auto or getattr(self.recipe, k) for k in keys):
+            keep = tuple(k for k in self.recipe.auto if k not in keys)
+            self.automatic_tools(replace(self.recipe, auto=keep, **dict.fromkeys(keys, 0)))
             self.refresh_edits()
+
+    def reset_color(self):
+        self.sld_bright_tune.setValue(0)
+        self.sld_contrast_tune.setValue(0)
+        self.reset_portrait(("light", "saturation", "hair"))
+        self.record()
 
     def toggle_auto(self, name, checked):
         modes = tuple(k for k, c in self.modes.items() if c.isChecked())

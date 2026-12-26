@@ -200,7 +200,7 @@ with tempfile.TemporaryDirectory() as tmp:
         original_edit(imported)
 
     w._edit_regions = open_mask
-    w.import_mask_btn.trigger()
+    w.import_mask_btn.click()
     wait()
     w.activateWindow()
     QTest.qWait(200)
@@ -209,7 +209,7 @@ with tempfile.TemporaryDirectory() as tmp:
     print("PASS mask opens editor and foreground sync resumes")
     received = []
     w._edit_regions = lambda imported: received.append(imported)
-    w.import_mask_btn.trigger()
+    w.import_mask_btn.click()
     wait()
     assert received[0].size == (64, 90) and received[0].getbbox() == (8, 8, 10, 10)
     assert received[0].getpixel((8, 8)) == 120 and received[0].getpixel((9, 9)) == 240
@@ -219,7 +219,7 @@ with tempfile.TemporaryDirectory() as tmp:
         Image.new("RGB", (64, 90)), received[0], "test", adjust("Độ sáng", 10)
     )
     state.update(history=162)
-    w.import_mask_btn.trigger()
+    w.import_mask_btn.click()
     wait()
     assert len(received) == 2 and w.session.layer_stack.identity == (53, 162)
     print("PASS selection offset, soft mask, layer retained across selection history")
