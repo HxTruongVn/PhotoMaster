@@ -15,7 +15,8 @@ let connectTimer = null;
 let heartbeatTimer = null;
 let canPing = false;
 let waitingPong = false;
-let runPending = false;
+// A manual check belongs to one connection. Never replay an export on a new app.
+let pendingAction = null;
 const loadedAt = Date.now();
 let autoPending = true;
 let fastUntil = 0;
@@ -132,9 +133,17 @@ async function launchPythonTool(forcePick=false, automatic=false) {
   autoPending = false;
   if (!forcePick && isWsOpen()) { runOrCheck(); return; }
   if (isLaunchingPy) return;
+  if (!forcePick && Date.now() < fastUntil) {
+    setUi("busy","Đang chờ Photo Master khởi động…","Đã gửi yêu cầu mở ứng dụng tới Windows.");
+    return;
+  }
   isLaunchingPy=true;
   try {
-    let entry=forcePick?null:await getMainPythonEntry();
+    // Use the path explicitly picked by the user even if UXP invalidated the
+    // previous File object. Never take the launch target from sync_path.
+    const saved = forcePick ? "" : getSavedPyPath();
+    let entry = forcePick ? null : (!automatic && /\.(exe|pyw|py)$/i.test(saved))
+      ? {nativePath:saved} : await getMainPythonEntry();
     if (automatic && (isWsOpen() || (ws && ws.readyState === WebSocket.CONNECTING))) return;
     if (automatic && !entry) {
       addLog("Chưa có đường dẫn hợp lệ. Bấm Chọn Photo Master để thiết lập tự mở.", "warn");
@@ -151,6 +160,7 @@ async function launchPythonTool(forcePick=false, automatic=false) {
         return;
       }
     }
+    if (isWsOpen()) return;
     const winPath=entry.nativePath.replace(/\//g,"\\");
     setUi("busy","Đang khởi chạy Photo Master...",winPath);
     addLog("Yêu cầu mở Photo Master sau " + (Date.now()-loadedAt) + " ms");
@@ -163,7 +173,7 @@ async function launchPythonTool(forcePick=false, automatic=false) {
       connectWs();
     }
   } catch(err) { setUi("","Lỗi mở Photo Master",err.message||String(err)); addLog("Không mở được chương trình chính: "+(err.message||err),"error"); }
-  finally { setTimeout(()=>{isLaunchingPy=false;},1200); }
+  finally { isLaunchingPy=false; }
 }
 if (btnLaunchPy) btnLaunchPy.addEventListener("click",()=>launchPythonTool(false));
 if (btnPickPy) btnPickPy.addEventListener("click",()=>launchPythonTool(true));
@@ -356,8 +366,8 @@ function lost(socket, reason) {
   if (currentJob) abortRequested = true;
   try { socket.close(); } catch (_) {}
   addLog(reason,"warn");
-  const requested = runPending;
-  runPending = false;
+  const requested = pendingAction;
+  pendingAction = null;
   if (autoPending || requested) {
     const start = requested ? launchPythonTool(false) : tryStartup();
     start.finally(()=>{ if (!ws) scheduleReconnect("Đang chờ ứng dụng"); });
@@ -372,9 +382,9 @@ function schedulePing(socket) {
 }
 
 function ping(socket) {
-  if (ws !== socket || !canPing || waitingPong) return;
+  if (ws !== socket || (!canPing && !pendingAction) || waitingPong) return;
   if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
-  if (currentJob && !runPending) { schedulePing(socket); return; }
+  if (currentJob && !pendingAction) { schedulePing(socket); return; }
   waitingPong = true;
   heartbeatTimer = setTimeout(()=>{
     if (ws === socket && waitingPong) lost(socket,"Photo Master không phản hồi");
@@ -384,16 +394,30 @@ function ping(socket) {
 }
 
 function runOrCheck() {
-  if (!isWsOpen()) return;
-  runPending = true;
-  if (canPing) { ping(ws); return; }
-  triggerRun();
+  if (!isWsOpen() || pendingAction) return;
+  pendingAction = "run";
+  ping(ws);
+}
+
+function reconnectApp() {
+  if (currentJob && isWsOpen()) {
+    setUi("busy","Photoshop đang xử lý","Hãy chờ tác vụ hiện tại kết thúc.");
+    return;
+  }
+  if (isLaunchingPy || pendingAction === "connect") return;
+  autoPending = false;
+  reconnectAttempts = 0;
+  clearReconnectTimer();
+  pendingAction = "connect";
+  setUi("busy","Đang kiểm tra Photo Master…","Nếu ứng dụng đã đóng, Bridge sẽ mở lại.");
+  if (isWsOpen()) ping(ws);
+  else connectWs(); // reuse an in-flight handshake, or start one with a deadline
 }
 
 function triggerRun() {
   try {
     ws.send(JSON.stringify({type:"trigger_run"}));
-    runPending = false;
+    pendingAction = null;
     setUi("busy","Đã gửi lệnh chạy","Đang chờ ứng dụng xác nhận");
   } catch (_) { lost(ws,"Không gửi được lệnh chạy"); }
 }
@@ -409,7 +433,10 @@ function connectWs() {
   try {
     socketObj = new WebSocket(WS_URL);
   } catch (e) {
-    scheduleReconnect("Lỗi mở socket: " + e.message);
+    if (pendingAction) {
+      pendingAction = null;
+      launchPythonTool(false).finally(()=>{ if (!ws) scheduleReconnect("Đang chờ ứng dụng"); });
+    } else scheduleReconnect("Lỗi mở socket: " + e.message);
     return;
   }
   ws = socketObj;
@@ -427,6 +454,10 @@ function connectWs() {
     fastUntil = 0;
     try { sendJson({type:"bridge_ready"}); }
     catch (_) { lost(socketObj,"Lỗi xác nhận kết nối"); return; }
+    if (pendingAction === "connect") {
+      ping(socketObj);
+      return;
+    }
     addLog("Đã kết nối Photo Master sau " + (Date.now()-loadedAt) + " ms kể từ khi nạp plugin");
     setUi("ok", "Đã kết nối Photo Master", "Nhấn F2 trong Ps hoặc bấm nút để chạy");
   };
@@ -441,13 +472,17 @@ function connectWs() {
     }
     if (msg.type === "pong" && waitingPong) {
       waitingPong = false;
-      schedulePing(socketObj);
-      if (runPending) triggerRun();
+      if (canPing) schedulePing(socketObj);
+      if (pendingAction === "run") triggerRun();
+      else if (pendingAction === "connect") {
+        pendingAction = null;
+        setUi("ok","Đã kết nối Photo Master","Ứng dụng đã phản hồi.");
+      }
       return;
     }
     if (msg.type === "sync_path" && msg.pyPath) {
       canPing = msg.heartbeat === true;
-      if (canPing) schedulePing(socketObj);
+      if (canPing && !waitingPong) schedulePing(socketObj);
       // A connection identifies the running copy. Only a user pick may change
       // the executable that this panel launches on the next Photoshop startup.
       const saved = getSavedPyPath();
@@ -492,19 +527,7 @@ function scheduleReconnect(reason) {
   }, delayMs);
 }
 
-if (btnReconnect) {
-  btnReconnect.addEventListener("click", () => {
-    reconnectAttempts = 0;
-    clearReconnectTimer();
-    const old = ws;
-    ws = null;
-    runPending = false;
-    clearHealthTimers();
-    if (currentJob) abortRequested = true;
-    if (old) { try { old.close(); } catch (_) {} }
-    connectWs();
-  });
-}
+if (btnReconnect) btnReconnect.addEventListener("click", reconnectApp);
 
 updatePyPathLabel(getSavedPyPath());
 addLog(`Panel khởi tạo; endpoint ${WS_URL}`);

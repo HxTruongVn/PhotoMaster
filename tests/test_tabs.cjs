@@ -1,11 +1,11 @@
 const vm=require('vm'),assert=require('assert'),src=require('fs').readFileSync('PhotoMasterBridge/bridge_panel.js','utf8');
 (async()=>{
-const sent=[],timers=[];
+const sent=[],timers=[],buttons={};
 let socket,opens=0; const launched=[];
 class WS{constructor(){socket=this;this.readyState=1} send(x){sent.push(JSON.parse(x))}}
 WS.OPEN=1;WS.CONNECTING=0;
 const app={documents:[],open:async entry=>{opens++;app.activeDocument={id:1,name:'Ảnh 1.psd'};app.documents.push(app.activeDocument);return app.activeDocument}};
-let ctx={require:()=>({app,shell:{openPath:async path=>{launched.push(path);return ""}},core:{executeAsModal:async fn=>fn({})},storage:{localFileSystem:{getEntryWithUrl:async path=>({isFile:true})}},entrypoints:{setup(){}}}),document:{getElementById:()=>null,addEventListener(){}},localStorage:{getItem:()=>null},WebSocket:WS,setTimeout:(fn,ms)=>{const t={fn,ms};timers.push(t);return t},clearTimeout:t=>{const i=timers.indexOf(t);if(i>=0)timers.splice(i,1)}};
+let ctx={require:()=>({app,shell:{openPath:async path=>{launched.push(path);return ""}},core:{executeAsModal:async fn=>fn({})},storage:{localFileSystem:{getEntryWithUrl:async path=>({isFile:true})}},entrypoints:{setup(){}}}),document:{getElementById:id=>id.startsWith("btn")?{addEventListener:(event,fn)=>buttons[id]=fn}:null,addEventListener(){}},localStorage:{getItem:()=>null},WebSocket:WS,setTimeout:(fn,ms)=>{const t={fn,ms};timers.push(t);return t},clearTimeout:t=>{const i=timers.indexOf(t);if(i>=0)timers.splice(i,1)}};
 const hostRequire=ctx.require;
 const modules={};
 ctx.require=function(id){
@@ -78,8 +78,74 @@ await ctx.launchPythonTool(true)
 assert.equal(ctx.getSavedPyPath(),selected.nativePath)
 socket.onmessage({data:JSON.stringify({type:"sync_path",pyPath:"Z:/other.pyw"})})
 assert.equal(ctx.getSavedPyPath(),selected.nativePath)
+const click = id => buttons[id]();
+const settle = () => new Promise(resolve=>setImmediate(resolve));
+const ready = () => {
+  socket.readyState=WS.OPEN;
+  socket.onopen();
+  socket.onmessage({data:JSON.stringify({type:"sync_path",heartbeat:true,pyPath:"D:/untrusted.exe"})});
+};
+const closeApp = () => {
+  socket.readyState=3;
+  socket.onclose();
+};
+const exportsSent = () => sent.filter(m=>m.type==="trigger_run").length;
+const pickedPath = selected.nativePath.replaceAll("/", "\\");
+const pong = () => socket.onmessage({data:'{"type":"pong"}'});
+let picks=0;
+storage.getFileForOpening=async()=>{picks++;return selected};
+storage.getEntryForPersistentToken=async()=>{throw Error("expired")};
+vm.runInNewContext("mainPythonEntry=null",ctx);
+closeApp();
+await click("btnLaunchPy");
+socket.readyState=WS.CONNECTING;
+await click("btnLaunchPy");
+assert.deepEqual(launched,[pickedPath]);
+ready();
+await click("btnReconnect");
+pong();
+assert.equal(exportsSent(),0);
+assert.equal(launched.length,1);
+closeApp();
+click("btnReconnect");
+const failed=socket;
+failed.readyState=WS.CONNECTING;
+click("btnReconnect");
+assert.equal(socket,failed);
+failed.onerror();
+failed.onclose();
+await settle();
+assert.deepEqual(launched,[pickedPath,pickedPath]);
+ready();
+assert.equal(exportsSent(),0);
+click("btnLaunchPy");
+click("btnLaunchPy");
+pong();
+assert.equal(exportsSent(),1);
+click("btnReconnect"); // OPEN socket with dead Python, pong never arrives
+tick();
+await settle();
+assert.equal(launched.length,3);
+ready();
+assert.equal(exportsSent(),1);
+click("btnLaunchPy"); // stale socket on the first button too
+tick();
+await settle();
+assert.equal(launched.length,4);
+ready();
+assert.equal(exportsSent(),1);
+closeApp();
+click("btnReconnect");
+ready(); // Python was already listening
+assert.equal(sent.at(-1).type,"ping");
+assert.equal(timers[0].ms,3000); // sync_path must not replace the pending pong deadline
+pong();
+assert.equal(launched.length,4);
+assert.equal(exportsSent(),1);
+assert.equal(picks,0);
+console.log("PASS panel buttons: reopen after close, stale OPEN, saved launcher, no duplicate F2 or picker");
 socket.readyState=3
-vm.runInNewContext("isLaunchingPy=false",ctx)
+launched.length=0;
 const executable={nativePath:"X:/Studio Ảnh/PhotoMaster.exe",isFile:true}
 let filter=[]
 storage.getFileForOpening=async opts=>{filter=opts.types;return executable}

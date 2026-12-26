@@ -2,7 +2,7 @@
 
 ## KẾT NỐI LẠI 4.3.5
 
-Cập nhật cả ứng dụng và PhotoMaster Bridge qua Setup. Khởi động lại Photoshop một lần để nạp Bridge mới. Đóng Photo Master sẽ giữ Photoshop mở. Mở lại PhotoMaster_Photoshop.pyw hoặc dùng nút Mở Photo Master khi Bridge đã báo ngắt. Khi đã kết nối, nút này chạy F2. Bridge kiểm tra đường truyền mỗi 5 giây khi rảnh, không đọc tài liệu Photoshop. Khi mất kết nối, Bridge thử lại tự động. Nếu cần, bấm Kết nối lại trên bảng Bridge.
+Cập nhật cả ứng dụng và PhotoMaster Bridge qua Setup. Khởi động lại Photoshop một lần để nạp Bridge mới. Đóng Photo Master sẽ giữ Photoshop mở. Mở lại PhotoMaster_Photoshop.pyw hoặc dùng nút Mở Photo Master khi Bridge đã báo ngắt. Khi đã kết nối, nút này chạy F2. Bridge kiểm tra đường truyền mỗi 5 giây khi rảnh, không đọc tài liệu Photoshop. Khi mất kết nối, Bridge thử lại tự động. Bấm Kết nối lại để kiểm tra kết nối và mở lại ứng dụng nếu cần. Nút này không xuất ảnh. Chọn Photo Master… dùng cho lần đầu hoặc khi thay đổi tệp chạy.
 
 ## DỰNG THỬ TRONG PHOTOSHOP
 

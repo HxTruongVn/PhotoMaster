@@ -18,9 +18,9 @@
     "Icon/settings.svg": "fc3b87ef17484d3b8bb57578ead5492357add74d44551622a04f34dfe65dbf83",
     "Icon/undo.svg": "6a7ab71a1b13a649589b4f7c7d8996b2b7ce15c8bc6460608fd11adbb19af57d",
     "Icon/up.svg": "4eedce93dfa67036a698d61f9eda9bf43a33db9203d854a775e68a57fbf92802",
-    "PhotoMasterBridge/bridge_panel.js": "1ddc1529317a06ecd1592e9d2d9739a60456ca7fbafe32b2dc472e1300e8c509",
+    "PhotoMasterBridge/bridge_panel.js": "68a5cfadf51e45c0e9a364f6fe6ca24bf6773549efee6c54705e8590b054ed1d",
     "PhotoMasterBridge/file_access.js": "40320891fa773a5f06c83c2411c1185c0a4d2839e85de51ca6ce869cde070a29",
-    "PhotoMasterBridge/index.html": "09ce2823878901ae77a4bc808dda19462ed7bc2849a99d3194bc46cc4d5c6558",
+    "PhotoMasterBridge/index.html": "75c17e7dc2f6a5febe1d29e9fc34cad63eb54fb8e1f03ed0998f4a2194937710",
     "PhotoMasterBridge/manifest.json": "56b5fe1472fbeb3f858aef73e8d59d62cb45625ce826706345ff36f660f65935",
     "PhotoMasterBridge/portrait_pipeline.js": "cbc6e604ad2cd3c282061f48653fa99402fdad2f0d29a05f318ee633066c0e50",
     "PhotoMaster_Photoshop.pyw": "d6eb3ca6bbe6c2813a21ae55923b765315c59a9cf2713c59f8c7f4b1dad36025",
@@ -36,7 +36,7 @@
     "build/source_files.txt": "6159f3300d61d8704ef52069ffe22c7621528a5afca817202cb85092e8ec5ce3",
     "build/source_zip.py": "8acd2953ca206e00c601f833b94ac7d84b494287e9d1f6570ecff21dda1c76d9",
     "docs/BUILD.md": "6e1a3450fd91e58d66c136aa791d22795a4204a1842793a9533c86562698a8d9",
-    "docs/USAGE.md": "7c478571b75942ce879d2fe75c6cfc7287e18866b3a094667facb629170607cd",
+    "docs/USAGE.md": "f802481ca9aec7ee5d94c74834a4f9987ffbf3861086a2791cc4f176c6fc9e12",
     "main.py": "2a9adc249179c5b3590e41cf9de2edbefff7136251eef5ddcceb20355de3036e",
     "photomaster/__init__.py": "240446a4f913d022a32d5c06976fd0115dfbd421b1333a7f0818bab6ecd2df7d",
     "photomaster/bootstrap.py": "49b68bdb3bb25ce1331fbc59d4a89d01a66adfb390e6099fe1535c632d012c36",
@@ -124,7 +124,7 @@
     "tests/test_rules.py": "35d940216572fb36a6a92b00b8702ca59fca265feef9234ce15e8282293676c8",
     "tests/test_setup.py": "32cd31754223cb92317fa94db74f1862dfc8fcd03f27d8ddb0f8aa07848fe2fc",
     "tests/test_setup_jobs.py": "ff5df75c3cd01f89f9de32aba6cd8ae6a0cc7278269c32d6e6581c74355fde8d",
-    "tests/test_tabs.cjs": "3de2e50a05381c8c4d77e5f069e3f21cba0643a2c6f32e516f410cb42ab9a1c6",
+    "tests/test_tabs.cjs": "501047c5a25932a1ecf496658f788d96c82bd66f4b16af7d8422938c5ae0ff0f",
     "tools/Start_Photoshop.cmd": "9baa3a57e460744821444e3cda6b6310e5516f02e820145cd9e467e526f8def8",
     "tools/Start_Standalone.cmd": "09db5d646abee7c3b2428111128d04393d682025a8b52683e6e405ae75759d3f",
     "tools/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -140,6 +140,6 @@
     "tools/python_prompt.txt": "55c554c2cc28572a13f248f9c5243803537138b5a2bd944834d844cb4c08f327",
     "tools/setup_environment.py": "8a57a06365ca7947f88fe27dc36155aa810c9ca9751d1b7d14e83e97cd45dac8",
     "tools/setup_jobs.py": "25ee0dd026f3e7a7e798973946e8d7fc866ee6580a04492123e9b65be7088ab9",
-    "tools/setup_window.py": "f297aebc07a8b9cd1d75da38e059fbf556d1e1c540ed4242c6e3314ad6b23ee8"
+    "tools/setup_window.py": "87125406b4540fbda42adbb75372993993436763201c1e5fc364be508f64b084"
   }
 }

@@ -20,7 +20,7 @@ tasks:
 
 ### PM001 · Reopen Photo Master
 
-Use matching app and Bridge versions. Leave Photoshop and one document open. Close Photo Master, reopen it, then repeat three times. Include a cycle with the panel idle and one with a different active document.
+Node simulation in tests/test_tabs.cjs covers both buttons after close and stale OPEN, including duplicate clicks and no F2 on reconnect. Still verify on Windows with Photoshop. Use matching app and Bridge versions. Leave Photoshop and one document open. Close Photo Master, reopen it, then repeat three times. Include a cycle with the panel idle and one with a different active document.
 
 **Pass** — The panel reconnects without restarting Photoshop. Lấy từ PS returns the active document each time. Record time to reconnect and whether manual intervention was needed.
 

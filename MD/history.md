@@ -64,3 +64,7 @@ Người dùng khó hiểu tên Dự án và phải tìm lệnh xem ảnh giữa
 ## 2026-12-26 · Tách vùng cần bù khỏi kết quả CAF
 
 Kéo màu mép tạo vệt dài ở vai áo và khiến người dùng khó đánh giá ảnh sẽ xuất. Khi chỉnh khung, Photo Master chỉ tô vùng thiếu bằng màu cam. Ctrl+P dựng thử theo bộ xử lý đã chọn. F2 có thể dùng lại ảnh độc lập hoặc phần bù của Photoshop khi đầu vào còn khớp. Giữ thao tác dựng thử tùy chọn để người làm hàng loạt vẫn xuất thẳng.
+
+## 2026-12-26 · Mở lại ứng dụng từ Bridge
+
+Sau khi đóng Photo Master, người dùng phải chọn lại tệp chạy vì nút Kết nối lại chỉ mở WebSocket. Bridge nay thử kết nối trước và có thể gọi lại tệp người dùng đã chọn. Lệnh xuất chỉ có hiệu lực trên phiên đã phản hồi. Thử nghiệm mô phỏng đã qua, còn cần xác nhận trên Photoshop thật.
