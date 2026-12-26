@@ -4,61 +4,61 @@
 
 ## Chưa phát hành
 
-- Tổ chức năm tài liệu trong `MD/` và liên kết từ trang chủ. Thay đổi này chỉ liên quan đến tài liệu.
+- [`3aba372`](https://github.com/HxTruongVn/PhotoMaster/commit/3aba3724929aa5323f4372f14b1311dde523821a) `docs(md)` Tập trung năm tài liệu trong `MD/` và liên kết từ trang chủ.
+- [`c179720`](https://github.com/HxTruongVn/PhotoMaster/commit/c17972050332a37b32857c69e4cbc612003c7e0b) `docs(readme)` Ghi lại lịch sử từ 2.0.0 đến 4.3.5.
 
-## Các phiên bản đã ghi nhận
+## Nhật ký phát triển
 
-Từ **2.0.0** đến **4.3.5**, Photo Master chuyển từ hai cách xử lý ảnh riêng biệt sang dùng chung phần phân tích chân dung. Bản độc lập xử lý tại máy. Bản Photoshop dùng Bridge để dựng ảnh và giữ các lớp chỉnh sửa.
-
-Các mốc dưới đây dựa trên mã nguồn và hướng dẫn đi kèm từng phiên bản. Một số bản được đưa lên GitHub cùng đợt nên không có commit riêng.
+Các tiêu đề dưới đây được viết lại từ trao đổi phát triển và tài liệu từng bản, mới nhất ở trên. Một phiên bản có thể gồm nhiều thay đổi được đưa lên GitHub cùng đợt. Chỉ mã SHA có liên kết mới đại diện cho commit Git đã đối chiếu. Cột cuối ghi lý do và hành vi cần chú ý. Những tình huống còn cần thử trên máy thật được theo dõi trong [TODO](TODO.md).
 
 ### 4.3.x · Bù vùng thiếu và kết nối Photoshop
 
-| Phiên bản | Thay đổi |
-|---|---|
-| [4.3.5](https://github.com/HxTruongVn/PhotoMaster/commit/d43fa96c99020447f4ee82992c94b2122eeab2ac) | Bridge thử kết nối lại khi mở lại Photo Master trong cùng phiên Photoshop. App nhả khóa khởi động trên Windows cả khi tác vụ cũ chưa dọn dẹp xong. |
-| 4.3.4 | **Xem bằng PS** tiếp tục dựng sau khi nạp ảnh. Giới hạn chờ dựng ở 45 giây, giữ ảnh đang xem khi gặp lỗi và ghi nhật ký. |
-| 4.3.3 | Bỏ cửa sổ CAF riêng. Chọn bộ xử lý, Overlap và Feather ngay trên giao diện chính. Photoshop thực hiện Content-Aware Fill trong lượt dựng cuối và tạo lớp `PM · CAF`. |
-| 4.3.2 | Giới hạn thời gian chờ khi dừng hoặc đóng cửa sổ. Bỏ qua kết quả đến muộn của tác vụ đã hủy. |
-| 4.3.1 | Cho phép bật CAF cùng Tách nền. Xem nhanh dùng màu ở mép ảnh để ước lượng vùng cần nối. F2 dùng bộ xử lý đã chọn. |
-| 4.3.0 | Thêm công cụ bù vùng thiếu (CAF) với Telea, PatchMatch và Big-LaMa. Có thể chỉnh độ lấn vào ảnh gốc (Overlap) và độ mềm đường ghép (Feather). |
+| Bản | Thay đổi | Bối cảnh và tác động |
+|---|---|---|
+| 4.3.5 [`d43fa96`](https://github.com/HxTruongVn/PhotoMaster/commit/d43fa96c99020447f4ee82992c94b2122eeab2ac) | `fix(bridge)` Kết nối lại khi mở lại Photo Master | Trước đây có lúc phải khởi động lại Photoshop. Bridge thử nối lại và app nhả khóa khởi động Windows ngay cả khi tác vụ cũ còn dọn dẹp. [PM001](TODO.md) |
+| 4.3.4 | `fix(preview)` Tiếp tục dựng sau khi nạp ảnh từ PS | Nút **Xem bằng PS** có thể dừng ở bước lấy ảnh. Giới hạn chờ dựng 45 giây sau khi nạp, giữ ảnh cũ và ghi lỗi. Giới hạn này không áp dụng cho F2. |
+| 4.3.3 | `refactor(caf)` Đưa tùy chọn CAF lên giao diện chính | Bỏ cửa sổ riêng. Chọn bộ xử lý, Overlap và Feather ngay khi căn khung. Photoshop thực hiện Content-Aware Fill trong lượt dựng cuối và tạo lớp `PM · CAF`. |
+| 4.3.2 | `fix(cancel)` Giới hạn thời gian chờ khi dừng hoặc đóng | Cửa sổ từng kẹt ở “Đang dừng” sau khi mất kết nối. Bỏ qua kết quả đến muộn của tác vụ đã hủy. Cần thử cả trường hợp đóng PS giữa chừng. |
+| 4.3.1 | `fix(caf)` Bù mép theo khung hiện tại cả khi tách nền | Xem nhanh dùng màu mép để ước lượng vùng thiếu khi kéo thanh trượt. F2 dùng bộ xử lý đã chọn. Kiểm tra viền vai trên ảnh xuất. |
+| 4.3.0 | `feat(caf)` Bù phần khung vượt ngoài ảnh gốc | Dùng mặt nạ vùng thiếu. Thêm Telea, PatchMatch và Big-LaMa, độ lấn vào ảnh gốc (Overlap) và độ mềm đường ghép (Feather). |
 
 ### 4.0–4.2 · Chỉnh chân dung, cài đặt và xuất ảnh
 
-| Phiên bản | Thay đổi |
-|---|---|
-| 4.2.0 | Bản độc lập có chế độ phối hợp mô hình tách nền. Cải thiện viền áo, giảm ám màu phông và hiển thị số đo dùng để chỉnh chân dung. |
-| 4.1.8 | Hai chế độ dùng chung thư mục lưu. Ví dụ Photoshop xuất `26-9h5m8.jpg`, bản độc lập xuất `26-9h5m8T.jpg`. Cho phép đăng ký ứng dụng ngoài dạng `.py`, `.pyw` hoặc `.exe`. |
-| 4.1.7 | Tách xếp giấy và in khỏi Photo Master, chuyển công việc này sang Crop_print. |
-| 4.1.6 | Cho phép kéo đổi kích thước và ghép cửa sổ vào cạnh màn hình. Thêm căn đỉnh tóc, MODNet, kích thước in theo mm và giới hạn dung lượng JPEG. |
-| 4.1.5 | Đưa quy tắc đo sáng da, màu da và sáng tóc vào JSON. Python tính mức chỉnh, từng chế độ thực hiện trên vùng tương ứng. |
-| 4.1.4 | Đưa các mục chỉnh chân dung lên thanh trượt. Người dùng có thể giữ tự động cho từng mục và chỉnh tay các mục còn lại. |
-| 4.1.2–4.1.3 | Setup tìm vị trí Bridge, sao lưu và kiểm tra tệp sau khi chép. Hiển thị bước đang chạy và thời gian chờ. |
-| 4.1.1 | Thu gọn Mini còn 240 × 36 với logo, Xuất ảnh F2 và Đóng. Thêm chế độ ghim cửa sổ thông minh. |
-| 4.1.0 | Setup hỗ trợ kiểm tra tệp, sửa môi trường, cập nhật từ ZIP, quay lại bản trước và gỡ cài đặt. Bỏ hai lối tắt cũ `PhotoMaster.pyw` và `chinh_anh.pyw`. |
-| 4.0.1 | Ước lượng độ lệch vai từ đường viền áo hai bên và trục mắt. Dùng điểm khớp vai khi viền áo không rõ. |
-| 4.0.0 | Dùng chung các vùng đã phân tích cho ba nhóm công cụ gồm cân vai, màu và ánh sáng, trang phục. Có thể lưu preset cho ảnh đơn hoặc cả thư mục. |
+| Bản | Thay đổi | Bối cảnh và tác động |
+|---|---|---|
+| 4.2.0 | `feat(matting)` Phối hợp mô hình tách nền ở bản độc lập | Cải thiện viền áo và giảm ám màu phông. Hiển thị số đo dùng để chỉnh chân dung. |
+| 4.1.8 | `feat(delivery)` Dùng chung nơi lưu và mở rộng ứng dụng ngoài | Photoshop xuất `26-9h5m8.jpg`, bản độc lập thêm `T` thành `26-9h5m8T.jpg`. Có thể đăng ký ứng dụng bất kỳ dạng `.py`, `.pyw` hoặc `.exe`. |
+| 4.1.7 | `refactor(print)` Tách xếp giấy và in khỏi Photo Master | Tách công đoạn dự kiến giao cho Crop_print. Bản 4.1.8 mở rộng cách chuyển ảnh cho ứng dụng khác. |
+| 4.1.6 | `feat(window)` Cho phép kéo đổi kích thước và ghép cửa sổ vào cạnh màn hình | Khắc phục hạn chế khi làm việc cạnh Photoshop. Bổ sung căn đỉnh tóc, MODNet, kích thước in theo mm và giới hạn dung lượng JPEG. |
+| 4.1.5 | `refactor(rules)` Tách quy tắc phân tích khỏi bước thực thi | Đưa quy tắc đo sáng da, màu da và sáng tóc vào JSON. Python tính mức chỉnh, từng chế độ thực hiện trên vùng tương ứng. |
+| 4.1.4 | `feat(portrait)` Hiển thị mức chỉnh tự động trên thanh trượt | Người dùng khó thấy hiệu ứng ngoài cân vai. Cho phép tinh chỉnh từng mục và giữ tự động ở các mục còn lại. |
+| 4.1.3 | `fix(setup)` Hiển thị bước cài Bridge và thời gian chờ | Sau phản ánh cửa sổ Setup mất phản hồi, bổ sung thông tin tiến độ và nhật ký. Nếu hết 120 giây chờ sao chép với quyền quản trị, kiểm tra tiến trình trước khi thử lại. |
+| 4.1.2 | `feat(bridge)` Tìm và cập nhật Bridge đã cài | Giảm thao tác chép thủ công. Tìm plugin theo ID, cho chọn nơi cài, sao lưu và kiểm tra lại năm tệp. Vẫn cần xác nhận Photoshop nạp đúng panel. |
+| 4.1.1 | `feat(mini)` Thu gọn cửa sổ xuống 240 × 36 | Giữ logo, Xuất ảnh F2 và Đóng. Thêm chế độ ghim thông minh để giảm che khuất ứng dụng khác. |
+| 4.1.0 | `feat(setup)` Quản lý vòng đời cài đặt | Kiểm tra tệp, sửa môi trường, cập nhật từ ZIP, quay lại bản trước và gỡ cài đặt. Bỏ hai lối tắt cũ `PhotoMaster.pyw` và `chinh_anh.pyw`. |
+| 4.0.1 | `fix(shoulders)` Ước lượng độ lệch vai từ viền áo và trục mắt | Có ảnh tăng lên 100% vẫn khó thấy thay đổi. Đo hai bên viền áo và dùng điểm khớp vai khi viền không rõ. |
+| 4.0.0 | `feat(portrait)` Dùng chung vùng phân tích cho ba nhóm công cụ | Cân vai, màu và ánh sáng, trang phục dùng lại kết quả phân vùng. Lưu preset cho ảnh đơn hoặc cả thư mục. |
 
-### 3.x · Tổ chức mã nguồn và chỉnh theo vùng
+### 3.x · Kiến trúc, cài đặt và chỉnh theo vùng
 
-| Phiên bản | Thay đổi |
-|---|---|
-| 3.9.0 | Tự phân vùng chủ thể và lọc ảnh trong thư mục để giảm thao tác vẽ mask từng ảnh. |
-| 3.8.0 | Nhận vùng chọn từ Photoshop. Chỉ đồng bộ tài liệu khi cửa sổ Photo Master đang hoạt động. |
-| 3.7.0 | Chỉnh từng vùng trên lớp riêng. Có thể tô vùng bảo vệ mặt, tóc hoặc cổ trước khi áp dụng hiệu ứng. |
-| [3.6.0](https://github.com/HxTruongVn/PhotoMaster/commit/1baf9152d3f1fb362208a4f19a0853ddbd7a3a9e) | Bỏ kiểm tra tab Photoshop định kỳ. Nhấp khung xem trước để kiểm tra tài liệu hoặc dùng **Lấy từ PS** để nạp lại. |
-| 3.5.0 | Chuẩn bị quy trình đóng gói Windows, đồng thời giữ khả năng chạy trực tiếp từ mã nguồn. |
-| 3.4.0 | Cho phép chọn nơi cài Bridge riêng với thư mục ứng dụng. |
-| 3.3.0 | Lưu cấu hình cá nhân bằng JSON, gồm thư mục đầu ra và trạng thái cửa sổ. |
-| 3.2.0 | Thêm cửa sổ Setup hướng dẫn cài ứng dụng và Bridge. |
-| 3.1.0 | Kiểm tra Python, tạo môi trường `.venv` dùng chung và cài thư viện còn thiếu. |
-| 3.0.1 | Xử lý trường hợp Photoshop đang chờ xác nhận Crop khi ứng dụng lấy ảnh xem trước. |
-| 3.0.0 | Tách mã theo chức năng và đặt tên rõ cho hai tệp chạy `PhotoMaster_Standalone.pyw` và `PhotoMaster_Photoshop.pyw`. |
+| Bản | Thay đổi | Bối cảnh và tác động |
+|---|---|---|
+| 3.9.0 | `feat(batch)` Tự phân vùng chủ thể và lọc ảnh trong thư mục | Giảm thao tác vẽ mặt nạ lặp lại khi xử lý hàng loạt. |
+| 3.8.0 | `feat(selection)` Nhận vùng chọn từ Photoshop | Dùng vùng đã chọn trong PS để tạo mặt nạ. Chỉ tự đồng bộ tài liệu khi cửa sổ Photo Master đang hoạt động. |
+| 3.7.0 | `feat(layers)` Chỉnh từng vùng trên lớp riêng | Cho phép tô vùng bảo vệ mặt, tóc hoặc cổ trước khi áp dụng hiệu ứng. |
+| 3.6.0 [`1baf915`](https://github.com/HxTruongVn/PhotoMaster/commit/1baf9152d3f1fb362208a4f19a0853ddbd7a3a9e) | `fix(sync)` Ngừng kiểm tra tab Photoshop định kỳ | Tránh gián đoạn khi đang chỉnh trong PS. Nhấp khung xem trước để kiểm tra tài liệu hoặc dùng **Lấy từ PS** để nạp lại. |
+| 3.5.0 | `build(windows)` Chuẩn bị đóng gói bản phát hành | Giữ khả năng chạy trực tiếp từ mã nguồn trong quá trình phát triển. |
+| 3.4.0 | `feat(setup)` Cho chọn nơi cài Bridge riêng | Thư mục plugin Adobe có thể khác thư mục ứng dụng. |
+| 3.3.0 | `feat(config)` Lưu tùy chọn cá nhân bằng JSON | Ghi nhớ thư mục đầu ra và trạng thái cửa sổ giữa các lần mở. |
+| 3.2.0 | `feat(setup)` Thêm cửa sổ hướng dẫn cài đặt | Hướng dẫn thiết lập ứng dụng và Bridge cho hai chế độ. |
+| 3.1.0 | `build(bootstrap)` Kiểm tra môi trường Python khi cài | Tạo `.venv` dùng chung và cài các thư viện còn thiếu. |
+| 3.0.1 | `fix(preview)` Xử lý trạng thái chờ xác nhận Crop | Photoshop có thể báo `host is in a modal state` khi lấy ảnh xem trước. Riêng thông báo này chưa đủ để kết luận lỗi đọc PSD. |
+| 3.0.0 | `refactor(app)` Tách mã theo chức năng và đặt tên hai tệp chạy | Dùng `PhotoMaster_Standalone.pyw` cho bản độc lập và `PhotoMaster_Photoshop.pyw` cho bản kết nối PS. |
 
-### 2.x · Xem trước và sửa mặt nạ
+### 2.x · Hai chế độ, xem trước và sửa mặt nạ
 
-| Phiên bản | Thay đổi |
-|---|---|
-| 2.2.0 | Bản Photoshop có thêm xem nhanh tại máy khi thay đổi thông số. Người dùng vẫn có thể yêu cầu Photoshop dựng bản kiểm tra trước khi xuất. |
-| 2.1.0 | Thêm cọ giữ lại hoặc loại bỏ vùng tách nền trong cả hai chế độ, giúp sửa tóc, tai và vai trước khi xuất. |
-| 2.0.0 | Bản độc lập dùng MediaPipe để tách nền. Bản Photoshop dùng Select Subject, có MediaPipe dự phòng, xem trước bằng Photoshop và tùy chọn lưu PSD có lớp. |
+| Bản | Thay đổi | Bối cảnh và tác động |
+|---|---|---|
+| 2.2.0 | `feat(preview)` Dùng xem nhanh tại máy trong bản Photoshop | Phản hồi ngay khi thay đổi thông số và giữ tùy chọn yêu cầu Photoshop dựng bản kiểm tra trước khi xuất. |
+| 2.1.0 | `feat(mask)` Thêm cọ giữ hoặc bỏ vùng trong cả hai chế độ | Sửa tóc, tai và vai trước khi xuất nếu mặt nạ tự động chưa chính xác. |
+| 2.0.0 | `feat(render)` Phân chia cách tách nền theo chế độ | Bản độc lập dùng MediaPipe. Bản Photoshop dùng Select Subject, có MediaPipe dự phòng, xem trước bằng Photoshop và tùy chọn lưu PSD có lớp. |
