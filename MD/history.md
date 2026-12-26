@@ -55,3 +55,7 @@ Trước đây người dùng bật tách nền ở bên phải rồi phải tì
 ## 2026-12-26 · Đưa ứng dụng lên gốc kho mã
 
 [Cây thư mục trước khi chuyển](https://github.com/HxTruongVn/PhotoMaster/tree/b544032864b923a362e489e0ff7804db36758a97) đặt ứng dụng mới bên trong bản 2.2.0. Hai Bridge 2.1.0 và 4.3.5 cùng ID khiến người dùng dễ chọn nhầm plugin. Bản 4.3.5 nay chạy tại gốc, dùng một bộ biểu tượng và một Bridge. Bản cũ vẫn tra được trong Git. Đường dẫn tệp chạy trong panel cần trỏ đến vị trí mới khi chạy trực tiếp từ repo.
+
+## 2026-12-26 · Phân thanh công cụ theo công việc
+
+Người dùng khó hiểu tên Dự án và phải tìm lệnh xem ảnh giữa các nút nhập, xuất. Thanh trên nay dành cho ảnh nguồn và menu phiên chỉnh sửa. Các thao tác xem và hoàn tác nằm dưới ảnh, ứng dụng ngoài ở cạnh nút xuất. Gợi ý phím tắt chỉ hiện tạm thời để người dùng vẫn đọc được kết quả xử lý. Giữ nguyên cách nhận F2 riêng của từng chế độ để tránh chạy lặp.

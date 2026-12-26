@@ -271,7 +271,7 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
         self.preview_kind.setText("Photoshop · " + engine)
         self.canvas.current = QPixmap.fromImage(image)
         self.canvas.update()
-        self.ps_render.setText("Đang xem bản PS · Dựng lại")
+        self.ps_render.setText("Đang xem PS ↻")
         self.set_status("Xem trước Photoshop · " + engine, "green")
 
     def _ps_controls_changed(self, *_):

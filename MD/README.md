@@ -42,6 +42,27 @@ Kéo vạch phân cách để đổi độ rộng bảng. Nhấn tên nhóm đ�
 
 Tích ô cạnh Cân vai, Sáng da, Màu da hoặc Sáng tóc để tính tự động. Kéo thanh hoặc nhập số để chỉnh tay từng mục. Nhấp đúp thanh trượt để về mặc định. Nút đặt lại ở Căn chỉnh và Màu sắc chỉ tác động đến nhóm tương ứng. Các lệnh So sánh, thu phóng, vừa khung và Xem bằng PS nằm dưới ảnh.
 
+## Thanh công cụ và phím tắt
+
+Trên cùng là ảnh nguồn và menu **⋯**. Dưới ảnh là hoàn tác, làm lại và các nút xem trước. Dưới cùng là thư mục lưu, xử lý hàng loạt, ứng dụng ngoài và xuất ảnh. **Ứng dụng ngoài** mở trình quản lý chương trình, chưa tự chuyển ảnh sang chương trình đó.
+
+Rê chuột lên nút để đọc gợi ý ở thanh trạng thái. Rời nút để xem lại thông báo. Thông báo mới được ưu tiên. Dùng các phím sau khi cửa sổ chính Photo Master đang hoạt động.
+
+| Phím | Thao tác |
+|---|---|
+| Ctrl+O | Mở ảnh |
+| Ctrl+Shift+O / Ctrl+P | Lấy từ PS / Xem bằng PS, chỉ trong chế độ Photoshop |
+| Ctrl+S / Ctrl+L | Lưu / khôi phục phiên .pmproj trên đúng ảnh gốc, tắt Hàng loạt trước |
+| Ctrl+I | Thông tin ảnh nguồn |
+| Ctrl+Z / Ctrl+Y hoặc Ctrl+Shift+Z | Hoàn tác / làm lại |
+| Giữ F3 | Xem ảnh gốc, thả để xem bản chỉnh |
+| Ctrl và phím +, =, − hoặc 0 | Phóng to (+ hoặc =), thu nhỏ (−), vừa khung (0) |
+| Ctrl+M | Sửa mask khi đã bật tách nền |
+| Ctrl+D / Ctrl+B | Chọn nơi lưu / bật hoặc tắt Hàng loạt |
+| Ctrl+Shift+E | Quản lý ứng dụng ngoài |
+| Ctrl+, | Mở cài đặt |
+| F2 / Ctrl+R | Xuất ảnh. Ctrl+R cũng bấm nút Dừng khi nút này đang hoạt động. |
+
 ## Xuất thử một ảnh
 
 1. Chọn ảnh có một khuôn mặt. Đặt khổ, DPI và **In đúng mm** nếu cần quy đổi kích thước vật lý. Ví dụ 4 × 6 cm ở 300 DPI cho khoảng 472 × 709 px.

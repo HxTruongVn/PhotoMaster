@@ -107,8 +107,8 @@ Mở Setup.cmd → Quản lý cài đặt…. Hãy đóng Photo Master trước 
   nền, giữ vùng bảo vệ. Chỉnh vùng nằm trong Chỉnh sửa vùng. Sửa mask nền nằm trong Nền và mở rộng.
 - Ctrl+Z và Ctrl+Y cho khung, nền, lớp và mask đã áp dụng. Chuyển ảnh giữ
   tối đa ba nháp gần nhất, một nháp trên máy ít tài nguyên. Nháp mất khi thoát.
-- Dự án → Lưu chỉnh sửa ghi .pmproj gồm khung, DPI, màu nền, lớp và mask.
-  Mở đúng ảnh rồi chọn Dự án → Khôi phục trên ảnh này. Không dùng ảnh đã
+- ⋯ → Lưu phiên chỉnh sửa ghi .pmproj gồm khung, DPI, màu nền, lớp và mask.
+  Mở đúng ảnh rồi chọn ⋯ → Khôi phục phiên chỉnh sửa. Không dùng ảnh đã
   xuất làm gốc. Kiểm tra nội dung RGB trước khi nhận lớp. Dự án giới hạn 1 GiB
   dữ liệu chưa nén. Giữ mẫu áo PNG để tiếp tục thay đổi thông số ghép.
 - Lọc nghiêm ngặt áp dụng mọi cảnh báo phân vùng. Nếu tắt, chỉ các lỗi liên
@@ -196,7 +196,7 @@ Mở Setup.cmd → Quản lý cài đặt…. Hãy đóng Photo Master trước 
 5. Chỉ lớp chỉnh vùng bị giới hạn bởi cọ. Căn khung, chỉnh sáng toàn ảnh,
    thay nền, nén JPEG vẫn theo thiết lập xuất. Khi tách nền, phần áo ngoài
    mặt nạ chủ thể sẽ bị ẩn. Dùng Sửa mask nền để giữ lại vùng đó.
-6. Dùng Dự án để lưu lớp trước khi đóng app hoặc đổi ảnh. Nếu mở nhiều
+6. Dùng ⋯ → Lưu phiên chỉnh sửa để lưu lớp trước khi đóng app hoặc đổi ảnh. Nếu mở nhiều
    tệp, chỉ ảnh đầu có lớp. Xuất theo thư mục bỏ qua lớp chỉnh tay.
 7. Với Photoshop hãy cập nhật Bridge 4.3.5 và bật sRGB. Để giữ các lớp sau khi
    xuất, bật lưu PSD và mở Smart Object PM · Chân dung trong bản PSD.
@@ -259,7 +259,7 @@ Có thể đặt biến PHOTOMASTER_PYTHON trỏ đến python.exe tùy chọn c
 - Dùng Bridge 4.3.5 để chọn .pyw hoặc .exe. Xem [hướng dẫn đóng gói](BUILD.md) trước khi đóng gói.
 - Lần đầu không có thư mục xuất định sẵn. Chọn Lưu vào hoặc đợi đến khi xuất.
   Nếu hủy chọn, app dừng xuất. Nếu thư mục không còn, chọn lại khi xuất.
-- Mở Cài đặt bằng bánh răng hoặc Ctrl+, kể cả khi đang ở Mini.
+- Ở Mini, bấm logo để mở rộng rồi dùng bánh răng hoặc Ctrl+, để mở Cài đặt.
   Nhớ thiết lập lần dùng cuối được bật sẵn. Khi đóng app bình thường, ứng dụng
   lưu vị trí, kích thước, chế độ cửa sổ, nơi lưu, khổ, DPI, màu nền, các thanh
   điều chỉnh và tùy chọn xử lý. Góc do tự cân bằng được tính lại theo từng ảnh.
@@ -387,6 +387,27 @@ Bản này đã thử giao diện và mô phỏng Bridge, chưa chạy trực ti
 Nếu không mở được, chạy lại tệp .cmd và kiểm tra thông báo hoặc setup.log.
 Nhật ký ứng dụng ở %LOCALAPPDATA%\PhotoMaster\logs. Nhật ký Setup nguồn vẫn ở cạnh Setup.cmd.
 
+## Thanh công cụ và phím tắt
+
+Trên cùng là ảnh nguồn và menu **⋯**. Dưới ảnh là hoàn tác, làm lại và các nút xem trước. Dưới cùng là thư mục lưu, xử lý hàng loạt, ứng dụng ngoài và xuất ảnh. **Ứng dụng ngoài** mở trình quản lý chương trình, chưa tự chuyển ảnh sang chương trình đó.
+
+Rê chuột lên nút để đọc gợi ý ở thanh trạng thái. Rời nút để xem lại thông báo. Thông báo mới được ưu tiên. Dùng các phím sau khi cửa sổ chính Photo Master đang hoạt động.
+
+| Phím | Thao tác |
+|---|---|
+| Ctrl+O | Mở ảnh |
+| Ctrl+Shift+O / Ctrl+P | Lấy từ PS / Xem bằng PS, chỉ trong chế độ Photoshop |
+| Ctrl+S / Ctrl+L | Lưu / khôi phục phiên .pmproj trên đúng ảnh gốc, tắt Hàng loạt trước |
+| Ctrl+I | Thông tin ảnh nguồn |
+| Ctrl+Z / Ctrl+Y hoặc Ctrl+Shift+Z | Hoàn tác / làm lại |
+| Giữ F3 | Xem ảnh gốc, thả để xem bản chỉnh |
+| Ctrl và phím +, =, − hoặc 0 | Phóng to (+ hoặc =), thu nhỏ (−), vừa khung (0) |
+| Ctrl+M | Sửa mask khi đã bật tách nền |
+| Ctrl+D / Ctrl+B | Chọn nơi lưu / bật hoặc tắt Hàng loạt |
+| Ctrl+Shift+E | Quản lý ứng dụng ngoài |
+| Ctrl+, | Mở cài đặt |
+| F2 / Ctrl+R | Xuất ảnh. Ctrl+R cũng bấm nút Dừng khi nút này đang hoạt động. |
+
 ## GIAO DIỆN STUDIO
 
 Kéo vạch chia để đổi độ rộng bảng chỉnh. Nhấn tiêu đề để thu gọn từng nhóm. Mở **Nền và mở rộng** để sửa mask và **Chỉnh sửa vùng** để dùng các lớp hoặc trang phục.
@@ -394,7 +415,6 @@ Kéo vạch chia để đổi độ rộng bảng chỉnh. Nhấn tiêu đề đ
 - Nhấn tên Photo Master hoặc nhấp đúp nền thanh tiêu đề để đổi giữa Standard và Mini.
 - Kéo trên ảnh để dịch ngang/dọc. Lăn chuột để đổi tỉ lệ mặt. Các nút –/+ chỉ phóng ảnh xem trước.
 - 100% ở đây là vừa khung xem. Giữ So sánh để xem ảnh gốc. Ctrl+0 để vừa khung.
-- Ctrl+O mở ảnh. Ctrl+R chạy. Ctrl+Z / Ctrl+Y hoàn tác và làm lại các thanh chỉnh trên ảnh.
 - Nhấn bánh răng để đổi giao diện, độ hiển thị, mở lại bản lưu và chọn bản gốc trong chế độ PS.
 - Vào Cài đặt → Thư mục Icon để mở bộ SVG. Thay file cùng tên, giữ định dạng SVG, khởi động lại app.
 

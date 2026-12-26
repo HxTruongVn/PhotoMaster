@@ -74,6 +74,42 @@ with (
     assert w.sld_move_x.value() == 0
     w.resize(940, 680)
     app.processEvents()
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QKeySequence
+
+    w.activateWindow()
+    w.canvas.setFocus()
+    app.processEvents()
+    assert w.title_bar.isAncestorOf(w.btn_pick_preview)
+    assert w.left.isAncestorOf(w.undo_btn)
+    assert w.main_container.isAncestorOf(w.external_button)
+    assert not w.btn_grab_ps.isVisible()
+    w.set_status("Đã lưu ảnh", "green")
+    app.sendEvent(w.btn_pick_preview, QEvent(QEvent.Enter))
+    assert "Ctrl+O" in w.status_bar.currentMessage() and w.status.text() == "Đã lưu ảnh"
+    app.sendEvent(w.btn_pick_preview, QEvent(QEvent.Leave))
+    assert not w.status_bar.currentMessage() and w.status.isVisible()
+    app.sendEvent(w.zoom_in, QEvent(QEvent.Enter))
+    w.set_status("Lỗi ghi ảnh", "red")
+    app.sendEvent(w.zoom_in, QEvent(QEvent.Leave))
+    assert w.status.text() == "Lỗi ghi ảnh" and not w.status_bar.currentMessage()
+    QTest.keySequence(w, QKeySequence("Ctrl+="))
+    assert w.canvas.zoom == 1.25
+    QTest.keySequence(w, QKeySequence("Ctrl+0"))
+    assert w.canvas.zoom == 1
+    QTest.keyPress(w, Qt.Key_F3)
+    assert w.canvas.compare
+    QTest.keyRelease(w, Qt.Key_F3)
+    assert not w.canvas.compare
+    with patch.object(w, "project") as project:
+        QTest.keySequence(w, QKeySequence("Ctrl+S"))
+        project.assert_called_once_with(True)
+        QTest.keySequence(w, QKeySequence("Ctrl+L"))
+        project.assert_called_with(False)
+        w.more.setEnabled(False)
+        QTest.keySequence(w, QKeySequence("Ctrl+S"))
+        assert project.call_count == 2
+        w.more.setEnabled(True)
     w.output_dialog.show()
     w.combo.setCurrentText("4x6")
     w.output_dialog.kb.setValue(60)
@@ -137,6 +173,16 @@ with (
     print("PASS 240x36, title actions, restored standard bounds, inset and negative monitors")
     ps = opened(PhotoshopWindow)
     ps.display.timer.stop()
+    ps.resize(530, 680)
+    ps.activateWindow()
+    app.processEvents()
+    assert ps.btn_grab_ps.isVisible() and not ps.main_container.horizontalScrollBar().maximum()
+    with patch.object(ps.btn_grab_ps, "click") as grab, patch.object(ps.ps_render, "click") as proof:
+        QTest.keySequence(ps, QKeySequence("Ctrl+Shift+O"))
+        QTest.keySequence(ps, QKeySequence("Ctrl+P"))
+        grab.assert_called_once()
+        proof.assert_called_once()
+    ps.resize(940, 680)
     assert ps.display_mode.currentData() == "smart" and ps.auto_mini.isChecked()
     other = QWidget()
     other.show()

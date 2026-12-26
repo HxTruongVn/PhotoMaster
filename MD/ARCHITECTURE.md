@@ -57,6 +57,8 @@ Python hosts the local WebSocket server. The UXP panel connects as a client. Kee
 
 Both modes share the five collapsible sections in ui/layout.py. ui/window.py switches the splitter to vertical below 850 logical pixels. ui/preferences.py persists panel_width and sections per profile. These layout choices stay outside image undo history and project files. Mini retains its separate 240 × 36 geometry.
 
+ui/actions.py binds window shortcuts to existing buttons and session actions. It uses temporary QStatusBar messages for hover help. The status label retains the latest operation result. F2 keeps its mode-specific handling.
+
 ## Persistent state
 
 - ui/preferences.py uses the Qt GenericConfigLocation under PhotoMaster. standalone.json and photoshop.json keep mode preferences separate. output.json stores shared output settings. external_apps.json records optional integrations.

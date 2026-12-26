@@ -9,6 +9,7 @@ from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
+    QBoxLayout,
     QFileDialog,
     QMessageBox,
     QPushButton,
@@ -106,6 +107,8 @@ class StudioWindow(EditMixin, QWidget):
 
     def changeEvent(self, event):
         super().changeEvent(event)
+        if event.type() == QEvent.ActivationChange and not self.isActiveWindow() and hasattr(self, "canvas"):
+            self.compare(False)
         if (
             event.type() == QEvent.ActivationChange
             and self.isActiveWindow()
@@ -125,6 +128,21 @@ class StudioWindow(EditMixin, QWidget):
     def compare(self, active):
         self.canvas.compare = active
         self.canvas.update()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_F3 and not event.modifiers() and not self.is_mini:
+            if self.compare_btn.isEnabled() and not event.isAutoRepeat():
+                self.compare(True)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event):
+        if event.key() == Qt.Key_F3 and not event.isAutoRepeat():
+            self.compare(False)
+            event.accept()
+            return
+        super().keyReleaseEvent(event)
 
     def queue_history(self, *args):
         if not self.restoring:
@@ -152,10 +170,20 @@ class StudioWindow(EditMixin, QWidget):
         if hasattr(self, "body_box") and not self.is_mini:
             compact = event.size().width() < 850
             narrow = event.size().width() < 615
-            self.top_bar.setContentsMargins(*((5, 6, 5, 6) if narrow else (16, 9, 16, 9)))
-            self.top_bar.setSpacing(4 if narrow else 8)
+            title = self.title_bar.layout()
+            title.setContentsMargins(*((4, 3, 4, 3) if narrow else (9, 5, 8, 5)))
+            title.setSpacing(4 if narrow else 8)
+            self.btn_main_toggle.setText("" if compact else "Photo Master")
+            self.connection.setMaximumWidth(16 if narrow else 195)
             self.external_button.setText("App ngoài" if narrow else "Ứng dụng ngoài")
-            self.view_bar.setSpacing(4 if narrow else 8)
+            self.footer.setContentsMargins(*((4, 6, 4, 2) if narrow else (15, 9, 15, 4)))
+            self.footer.setSpacing(4 if narrow else 8)
+            self.footer.setDirection(
+                QBoxLayout.TopToBottom if event.size().width() < 800 else QBoxLayout.LeftToRight
+            )
+            short = narrow or 850 <= event.size().width() < 1040
+            self.view_bar.setSpacing(3 if short else 6)
+            self.compare_btn.setText("" if short else "So sánh")
             self.body_box.setOrientation(Qt.Vertical if compact else Qt.Horizontal)
             self.canvas.setMinimumHeight(110 if compact else 200)
             self.right_scroll.setMinimumHeight(110 if compact else 0)
@@ -208,11 +236,14 @@ class StudioWindow(EditMixin, QWidget):
 
     def update_connection_color(self, connected):
         self._connected = connected
+        self.connection.setToolTip(self.connection.text())
         dark = self.current_theme != "Sáng"
         ok, waiting = ("#84e5b9", "#ffce86") if dark else ("#147044", "#904200")
         self.connection.setStyleSheet("color:" + (ok if connected else waiting))
 
     def set_status(self, text, color="gray"):
+        if hasattr(self, "hints"):
+            self.hints.clear()
         self._status_color = color
         colors = {
             "gray": "#aaaaaa",
@@ -254,6 +285,10 @@ class StudioWindow(EditMixin, QWidget):
         self.btn_pick_preview.setEnabled(not self._running)
         self.btn_grab_ps.setEnabled(not self._running)
         self.btn.setText(text)
+        if self._running:
+            self.btn.setToolTip("Dừng tác vụ đang chạy  ·  Ctrl+R")
+        else:
+            self.btn.setToolTip("Xuất ảnh  ·  F2 / Ctrl+R")
         self.btn.setEnabled(enabled)
         self.btn.setStyleSheet(
             f"QPushButton#runButton {{ background: {color}; color: white; font-weight: bold; }}"

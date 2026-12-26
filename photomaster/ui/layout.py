@@ -1,4 +1,3 @@
-from PySide6.QtWidgets import QMenu
 from importlib.util import find_spec
 import os
 from pathlib import Path
@@ -11,7 +10,6 @@ from PySide6.QtGui import (
     QIcon,
     QPainter,
     QPen,
-    QShortcut,
 )
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -28,6 +26,7 @@ from PySide6.QtWidgets import (
     QSlider,
     QSpinBox,
     QSplitter,
+    QStatusBar,
     QVBoxLayout,
     QWidget,
 )
@@ -246,12 +245,11 @@ def build(w, local, specs, themes, group):
     w.title_bar = QFrame()
     w.title_bar.setObjectName("titleBar")
     title = QHBoxLayout(w.title_bar)
+    w.title_bar.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
     title.setContentsMargins(9, 2, 6, 2)
     w.btn_main_toggle = button("Photo Master", "app", w.toggle_mini_ui, "Chuyển Mini / Standard")
     w.btn_main_toggle.setObjectName("brand")
     w.connection = QLabel("●  Độc lập" if local else "●  Đang chờ Photoshop")
-    w.connection.setMinimumWidth(0)
-    w.connection.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
     w.update_connection_color(local)
     w.btn_mini_run = button("Xuất ảnh  F2", "export", w.run_process)
     w.btn_mini_run.setObjectName("runButton")
@@ -259,7 +257,7 @@ def build(w, local, specs, themes, group):
     w.btn_mini_run.setStyleSheet("QPushButton#runButton {font-size:14px; padding:3px 8px;}")
     w.btn_mini_run.hide()
     title.addWidget(w.btn_main_toggle)
-    title.addWidget(w.connection, 1)
+    title.addWidget(w.connection)
 
     title.addWidget(w.btn_mini_run)
     from .delivery import OutputDialog, download_model
@@ -384,12 +382,7 @@ def build(w, local, specs, themes, group):
     w.pin_button = button("Ghim")
     w.pin_button.setObjectName("pin")
     w.pin_button.setCheckable(True)
-    w.bar_controls = [
-        w.pin_button,
-        button("", "settings", w.settings.exec, "Cài đặt"),
-    ]
-    for b in w.bar_controls:
-        title.addWidget(b)
+    w.settings_btn = button("", "settings", w.settings.exec, "Cài đặt")
     w.btn_close = button("", "close", w.on_closing, "Đóng")
     title.addWidget(w.btn_close)
     w.btn_close.hide()
@@ -420,24 +413,16 @@ def build(w, local, specs, themes, group):
     )
     options.insertWidget(options.count() - 1, icons)
     w.external_button = button("Ứng dụng ngoài", call=lambda: w.external_apps.exec())
-    project = button("Dự án")
-    menu = QMenu(project)
-    menu.addAction("Lưu chỉnh sửa…", lambda: w.project(True))
-    menu.addAction("Khôi phục trên ảnh này…", lambda: w.project(False))
-    project.setMenu(menu)
-    bar = row(
-        main,
-        w.btn_pick_preview,
-        w.btn_grab_ps,
-        w.filename,
-        project,
-        w.external_button,
-        w.undo_btn,
-        w.redo_btn,
-    )
-    w.top_bar = bar
-    bar.setStretch(2, 1)
-    bar.setContentsMargins(16, 9, 16, 9)
+    w.more = button("⋯", tip="Phiên chỉnh sửa và thông tin ảnh")
+    w.more.setObjectName("more")
+    w.bar_controls = [w.btn_pick_preview, w.filename, w.more, w.pin_button, w.settings_btn]
+    if not local:
+        w.bar_controls.insert(1, w.btn_grab_ps)
+    for item in w.bar_controls:
+        title.insertWidget(title.count() - 1, item, int(item is w.filename))
+    w.connection.setMaximumWidth(195)
+    w.connection.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
+    w.connection.setMinimumWidth(0)
     body = QSplitter(Qt.Horizontal)
     w.body_box = body
     w.panel_width = 456
@@ -459,23 +444,20 @@ def build(w, local, specs, themes, group):
     left.addWidget(w.canvas, 1)
     if not local:
         w.ps_render = button("Xem bằng PS", call=w._ps_preview)
-    compare = button("So sánh", "compare", tip="Giữ để xem ảnh gốc")
-    compare.pressed.connect(lambda: w.compare(True))
-    compare.released.connect(lambda: w.compare(False))
+    w.compare_btn = button("So sánh", "compare", tip="Giữ để xem ảnh gốc")
+    w.compare_btn.pressed.connect(lambda: w.compare(True))
+    w.compare_btn.released.connect(lambda: w.compare(False))
     w.percent = QLabel("100%")
-    view_bar = row(
-        left,
-        None,
-        compare,
-        button("", "minus", lambda: w.canvas.adjust(-0.25), "Thu nhỏ ảnh"),
-        w.percent,
-        button("", "plus", lambda: w.canvas.adjust(0.25), "Phóng ảnh"),
-        button("", "fit", lambda: w.canvas.adjust(0), "Vừa khung"),
-        None,
-    )
-    w.view_bar = view_bar
+    w.zoom_out = button("", "minus", lambda: w.canvas.adjust(-0.25), "Thu nhỏ ảnh")
+    w.zoom_in = button("", "plus", lambda: w.canvas.adjust(0.25), "Phóng ảnh")
+    w.fit = button("", "fit", lambda: w.canvas.adjust(0), "Vừa khung")
+    items = [w.undo_btn, w.redo_btn, w.compare_btn, w.zoom_out, w.percent, w.zoom_in, w.fit]
     if not local:
-        view_bar.insertWidget(6, w.ps_render)
+        items.append(w.ps_render)
+    for item in items:
+        if isinstance(item, QPushButton):
+            item.setObjectName("viewControl")
+    w.view_bar = row(left, None, *items, None)
     scroll = QScrollArea()
     w.right_scroll = scroll
     scroll.setWidgetResizable(True)
@@ -528,7 +510,7 @@ def build(w, local, specs, themes, group):
     w.hair_fit.setToolTip(
         "Chừa khoảng 10% phía trên tóc nếu nhận diện được. Tắt để chỉnh độ cao bằng tay."
     )
-    row(right, w.physical, None, button("Ảnh số…", call=w.output_dialog.exec))
+    row(right, w.physical, None, button("Ảnh số…", call=w.output_dialog.exec, tip="Thiết lập kích thước và dung lượng ảnh số"))
     for control in (w.physical, w.hair_fit):
         control.toggled.connect(w._on_tune_preview_changed)
     right = background
@@ -713,36 +695,33 @@ def build(w, local, specs, themes, group):
     w.btn_select_batch_dir.hide()
     w.chk_batch.toggled.connect(lambda checked: w.toggle_batch_mode())
     w.chk_batch.toggled.connect(w.btn_select_batch_dir.setVisible)
-    footer = row(
-        main,
-        button("Lưu vào", "folder", w.choose_dest),
-        w.drive_combo,
-        w.chk_batch,
-        w.btn_select_batch_dir,
-        w.review_btn,
-        w.btn,
-    )
-    footer.setStretch(1, 1)
+    w.destination = button("Lưu vào", "folder", w.choose_dest)
+    controls.addWidget(w.btn_select_batch_dir)
+    footer = QHBoxLayout()
+    main.addLayout(footer)
+    row(footer, w.destination, w.drive_combo).setStretch(1, 1)
+    row(footer, w.chk_batch, w.review_btn, w.external_button, w.btn)
+    footer.setStretch(0, 1)
     footer.setContentsMargins(15, 9, 15, 4)
     w.status = QLabel()
     w.status.setContentsMargins(15, 2, 15, 5)
     w.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-    main.addWidget(w.status)
-    for seq, func in [
-        ("Ctrl+,", w.settings.exec),
-        ("Ctrl+O", w._pick_preview_images),
-        ("Ctrl+R", w.run_process),
-        ("Ctrl+Z", lambda: w.step(-1)),
-        ("Ctrl+Y", lambda: w.step(1)),
-        ("Ctrl+0", lambda: w.canvas.adjust(0)),
-    ]:
-        QShortcut(seq, w, activated=func)
+    w.footer = footer
+    w.status_bar = QStatusBar()
+    w.status_bar.setSizeGripEnabled(False)
+    w.status_bar.addWidget(w.status, 1)
+    main.addWidget(w.status_bar)
+    from .actions import install
+
+    install(w)
     w.locked_controls = [
         w.batch_controls,
         w.review_btn,
         w.chk_batch,
         w.btn_select_batch_dir,
-        footer.itemAt(0).widget(),
+        w.destination,
+        w.external_button,
+        w.more,
         w.undo_btn,
         w.redo_btn,
     ]
@@ -756,6 +735,10 @@ def style(theme):
         """
 QWidget {font-family:'Segoe UI','DejaVu Sans'; font-size:14px; color:@text; background:@bg;}
 QFrame#titleBar {background:@bar;}
+QStatusBar::item {border:none;}
+QPushButton#viewControl {padding:5px 6px;}
+QPushButton#more {font-size:18px;font-weight:bold;padding:3px 10px;}
+QPushButton#more::menu-indicator {image:none;}
 QFrame#canvas {background:@canvas;}
 QSplitter::handle {background:@border;}
 QSplitter::handle:hover {background:#1674d6;}

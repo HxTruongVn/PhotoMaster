@@ -320,9 +320,9 @@ class DocumentSyncMixin:
 
     def _on_uxp_connection(self, connected):
         self.after(0, self.update_connection_color, connected)
-        self.after(
-            0, self.connection.setText, "●  Photoshop · Đã kết nối" if connected else "●  Chờ Photoshop"
-        )
+        label = "●  Photoshop · Đã kết nối" if connected else "●  Chờ Photoshop"
+        self.after(0, self.connection.setText, label)
+        self.after(0, self.connection.setToolTip, label)
         if _APP_CLOSING.is_set():
             return
         if self._running:

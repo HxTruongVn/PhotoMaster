@@ -82,6 +82,7 @@ photomaster/standalone/portrait.py
 photomaster/standalone/renderer.py
 photomaster/standalone/window.py
 photomaster/ui/__init__.py
+photomaster/ui/actions.py
 photomaster/ui/automatic_tools.py
 photomaster/ui/caf.py
 photomaster/ui/controls.py
