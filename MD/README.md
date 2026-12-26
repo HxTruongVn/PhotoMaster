@@ -1,0 +1,51 @@
+# Photo Master · Hướng dẫn sử dụng
+
+Photo Master căn ảnh chân dung theo mắt, chỉnh vùng, thay nền và xuất ảnh đơn hoặc cả thư mục. Mã nguồn đang dùng nằm trong [Dual_PS_Sync/PhotoMaster](../Dual_PS_Sync/PhotoMaster/). Các tệp nằm ngay bên ngoài thư mục này thuộc bản cũ.
+
+| Muốn tìm | Mở |
+|---|---|
+| Cách dữ liệu đi từ ảnh nguồn đến ảnh xuất | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Cách AI đọc mã, sửa, kiểm thử và cập nhật tài liệu | [AGENTS.md](AGENTS.md) |
+| Lỗi đang theo dõi, việc cần xác nhận trên Windows | [TODO.md](TODO.md) |
+| Thay đổi theo phiên bản từ 2.0.0 | [CHANGELOG.md](CHANGELOG.md) |
+
+## Chọn chế độ
+
+| | Độc lập | Kết nối Photoshop |
+|---|---|---|
+| Tệp chạy | `PhotoMaster_Standalone.pyw` | `PhotoMaster_Photoshop.pyw` |
+| Ảnh nguồn | Mở tệp trong ứng dụng | Lấy tài liệu đang mở hoặc mở tệp qua Photoshop |
+| Tách nền | MediaPipe và các mô hình tùy chọn | Select Subject, có MediaPipe dự phòng |
+| Kiểm tra trước khi lưu | Xem tại máy, giữ So sánh để xem gốc | Xem nhanh tại máy, bấm **Xem bằng PS** để kiểm tra bản dựng |
+| Đầu ra chính | JPEG có hậu tố T | JPEG, có thể lưu thêm PSD có lớp |
+
+## Cài lần đầu và cập nhật
+
+1. Trên Windows 10/11 x64, dùng GitHub Desktop lấy nhánh `main`. Mở **Show in Explorer** rồi vào `Dual_PS_Sync\\PhotoMaster`.
+2. Chạy `Setup.cmd` trong thư mục có quyền ghi. Hai chế độ dùng chung môi trường Python. Cần Internet khi thiếu thư viện hoặc mô hình. Xem [requirements.txt](../Dual_PS_Sync/PhotoMaster/requirements.txt) để kiểm tra phiên bản.
+3. Nếu dùng Photoshop, đóng Photoshop trước khi cài Bridge. Trong Setup chọn **Kết nối Photoshop**, chọn nơi cài và bấm **Cài / cập nhật**. Nếu cần nạp bản phát triển, dùng UXP Developer Tool với [manifest.json](../Dual_PS_Sync/PhotoMaster/PhotoMasterBridge/manifest.json). Chỉ nạp một bản Bridge.
+4. Mở Photoshop và chọn đúng `PhotoMaster_Photoshop.pyw` trong Bridge. Chọn lại nếu đã di chuyển thư mục. Khi Bridge báo đã kết nối, nút chính có thể kích hoạt F2.
+5. Khi cập nhật bản làm việc, đóng app và dùng **Fetch origin → Pull origin**. Nếu mã Bridge thay đổi, cập nhật cả plugin đã cài. Nếu dùng bản cài riêng, xem [hướng dẫn bảo trì](../Dual_PS_Sync/PhotoMaster/README.md).
+
+## Xuất thử một ảnh
+
+1. Chọn ảnh có một khuôn mặt. Đặt khổ, DPI và **In đúng mm** nếu cần quy đổi kích thước vật lý. Ví dụ 4 × 6 cm ở 300 DPI cho khoảng 472 × 709 px.
+2. Căn mắt và đỉnh tóc. Tích từng mục chân dung để tính tự động, kéo thanh để chỉnh tay. Dùng **Sửa vùng chọn** khi tóc, tai hoặc áo bị mất.
+3. Bật **Tự bù mép CAF** nếu khung vượt ảnh. Overlap 1% trên cạnh ngắn 1.200 px cho phép lấn 12 px. Feather 0% giới hạn phần ghép ở vùng thiếu trước khi nén JPEG. Tăng Feather nếu đường ghép lộ rõ.
+4. Kiểm tra hai vai và họa tiết áo. Xem nhanh kéo màu từ mép nên có thể xuất hiện vệt dài. Dùng **Xem bằng PS** hoặc xuất thử một ảnh để đánh giá kết quả thật.
+5. Chọn **Lưu vào** và bấm **F2**. Cả hai chế độ dùng chung thư mục theo năm và tháng. Ví dụ `2026/thang 12/26-9h5m8.jpg` và `26-9h5m8T.jpg`. Khi trùng tên, app nối `_1`, `_2`… Giữ ảnh gốc khi lưu dự án `.pmproj`.
+
+Trước khi chạy hàng loạt, thử vài ảnh có nền, tóc và trang phục khác nhau. Mục tự động được tính theo từng ảnh. Mức chỉnh tay dùng chung cho lô. **Ứng dụng ngoài** mở công cụ đã đăng ký, không tự gửi ảnh sang công cụ đó.
+
+## Khi gặp sự cố
+
+| Hiện tượng | Kiểm tra |
+|---|---|
+| Mở lại app nhưng vẫn báo Chờ Photoshop | Kiểm tra đúng tệp chạy và đúng bản Bridge. Bấm **Kết nối lại** trên panel. Ghi nhận nếu phải khởi động lại Photoshop. |
+| Xem bằng PS không trả ảnh | Hoàn tất hoặc hủy Crop, Transform và hộp thoại đang mở. Kiểm tra tab nguồn, bấm **Lấy từ PS**, thử lại và ghi dòng trạng thái. |
+| Đang dừng kéo dài | Kiểm tra thư mục xuất trước khi chạy lại. Nếu cửa sổ vẫn bị khóa, ghi thời điểm và tác vụ cuối. Tránh đóng toàn bộ tiến trình Python. |
+| Setup không hoàn tất | Kiểm tra hộp thoại cấp quyền Windows và `setup.log`. Đóng Photoshop trước khi thay tệp Bridge. |
+
+Nhật ký xử lý nằm tại `%LOCALAPPDATA%\\PhotoMaster\\logs\\photomaster_errors.log`. Khi báo lỗi, ghi phiên bản app và Bridge, chế độ, định dạng ảnh, CAF, tách nền, thao tác và kết quả. Che tên khách hàng, đường dẫn cá nhân và dữ liệu ảnh trước khi chia sẻ công khai.
+
+[Hướng dẫn chi tiết](../Dual_PS_Sync/PhotoMaster/HUONG_DAN.txt) · [Đóng gói](../Dual_PS_Sync/PhotoMaster/docs/BUILD.md)
