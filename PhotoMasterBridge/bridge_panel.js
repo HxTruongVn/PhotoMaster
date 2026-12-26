@@ -131,7 +131,7 @@ async function pickPythonEntry(primary=false) {
 }
 async function launchPythonTool(forcePick=false, automatic=false) {
   autoPending = false;
-  if (!forcePick && isWsOpen()) { runOrCheck(); return; }
+  if (!forcePick && isWsOpen()) { showOrCheck(); return; }
   if (isLaunchingPy) return;
   if (!forcePick && Date.now() < fastUntil) {
     setUi("busy","Đang chờ Photo Master khởi động…","Đã gửi yêu cầu mở ứng dụng tới Windows.");
@@ -232,8 +232,7 @@ if (btnCopyDiag) btnCopyDiag.addEventListener("click", async () => {
   }
 });
 
-// F2 chỉ được xử lý bởi listener toàn cục của ứng dụng Python.
-// Không bắt phím ở panel để tránh cùng một phím gửi trigger_run hai lần.
+// Windows handles F2 and Shift+F2. The panel never exports on launch.
 
 try {
   uxp.entrypoints.setup({
@@ -393,9 +392,9 @@ function ping(socket) {
   catch (_) { lost(socket,"Mất kết nối Photo Master"); }
 }
 
-function runOrCheck() {
+function showOrCheck() {
   if (!isWsOpen() || pendingAction) return;
-  pendingAction = "run";
+  pendingAction = "show";
   ping(ws);
 }
 
@@ -414,12 +413,12 @@ function reconnectApp() {
   else connectWs(); // reuse an in-flight handshake, or start one with a deadline
 }
 
-function triggerRun() {
+function showApp() {
   try {
-    ws.send(JSON.stringify({type:"trigger_run"}));
+    ws.send(JSON.stringify({type:"show_app"}));
     pendingAction = null;
-    setUi("busy","Đã gửi lệnh chạy","Đang chờ ứng dụng xác nhận");
-  } catch (_) { lost(ws,"Không gửi được lệnh chạy"); }
+    setUi("ok","Đã kết nối Photo Master","Đã yêu cầu hiện cửa sổ ứng dụng.");
+  } catch (_) { lost(ws,"Không hiện được Photo Master"); }
 }
 
 function connectWs() {
@@ -459,7 +458,7 @@ function connectWs() {
       return;
     }
     addLog("Đã kết nối Photo Master sau " + (Date.now()-loadedAt) + " ms kể từ khi nạp plugin");
-    setUi("ok", "Đã kết nối Photo Master", "Nhấn F2 trong Ps hoặc bấm nút để chạy");
+    setUi("ok", "Đã kết nối Photo Master", "Shift+F2 mở Photo Master · F2 xuất ảnh");
   };
 
   socketObj.onmessage = (event) => {
@@ -473,7 +472,7 @@ function connectWs() {
     if (msg.type === "pong" && waitingPong) {
       waitingPong = false;
       if (canPing) schedulePing(socketObj);
-      if (pendingAction === "run") triggerRun();
+      if (pendingAction === "show") showApp();
       else if (pendingAction === "connect") {
         pendingAction = null;
         setUi("ok","Đã kết nối Photo Master","Ứng dụng đã phản hồi.");

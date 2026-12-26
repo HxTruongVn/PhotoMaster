@@ -68,3 +68,7 @@ Kéo màu mép tạo vệt dài ở vai áo và khiến người dùng khó đá
 ## 2026-12-26 · Mở lại ứng dụng từ Bridge
 
 Sau khi đóng Photo Master, người dùng phải chọn lại tệp chạy vì nút Kết nối lại chỉ mở WebSocket. Bridge nay thử kết nối trước và có thể gọi lại tệp người dùng đã chọn. Lệnh xuất chỉ có hiệu lực trên phiên đã phản hồi. Thử nghiệm mô phỏng đã qua, còn cần xác nhận trên Photoshop thật.
+
+## 2026-12-26 · Tách gọi cửa sổ và xuất ảnh
+
+Nút mở trên panel từng gửi lệnh xuất khi app đã kết nối. Người dùng muốn gọi app bằng Shift+F2 mà không xuất nhầm. Panel chỉ gọi cửa sổ, F2 riêng vẫn xuất ảnh. Để Shift+F2 hoạt động sau khi đóng app, bản Windows giữ một tiến trình chờ phím trong phiên Photoshop. Giữ Shift khi đóng để bỏ qua bước này.

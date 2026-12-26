@@ -42,7 +42,7 @@ class _UxpWsServer:
         self._last_step = "chưa có bước nào"
         self._started = False
         self.on_connection_changed = None
-        self.on_trigger_run = None
+        self.on_show_app = None
 
     def is_connected(self):
         return self._connected.is_set()
@@ -322,8 +322,8 @@ class _UxpWsServer:
                         if slot is not None:
                             slot["response"] = msg
                             slot["event"].set()
-                elif mtype == "trigger_run":
-                    cb = self.on_trigger_run
+                elif mtype in ("show_app", "trigger_run"):  # Old panel clicks may only raise the window.
+                    cb = self.on_show_app
                     if cb:
                         try:
                             cb()

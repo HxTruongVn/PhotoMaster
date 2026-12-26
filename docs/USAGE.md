@@ -2,7 +2,7 @@
 
 ## KẾT NỐI LẠI 4.3.5
 
-Cập nhật cả ứng dụng và PhotoMaster Bridge qua Setup. Khởi động lại Photoshop một lần để nạp Bridge mới. Đóng Photo Master sẽ giữ Photoshop mở. Mở lại PhotoMaster_Photoshop.pyw hoặc dùng nút Mở Photo Master khi Bridge đã báo ngắt. Khi đã kết nối, nút này chạy F2. Bridge kiểm tra đường truyền mỗi 5 giây khi rảnh, không đọc tài liệu Photoshop. Khi mất kết nối, Bridge thử lại tự động. Bấm Kết nối lại để kiểm tra kết nối và mở lại ứng dụng nếu cần. Nút này không xuất ảnh. Chọn Photo Master… dùng cho lần đầu hoặc khi thay đổi tệp chạy.
+Cập nhật cả ứng dụng và PhotoMaster Bridge qua Setup. Khởi động lại Photoshop một lần để nạp Bridge mới. Đóng Photo Master sẽ giữ Photoshop mở. Mở lại PhotoMaster_Photoshop.pyw hoặc dùng nút Mở Photo Master khi Bridge đã báo ngắt. Khi đã kết nối, nút này đưa cửa sổ ra trước. Bridge kiểm tra đường truyền mỗi 5 giây khi rảnh, không đọc tài liệu Photoshop. Khi mất kết nối, Bridge thử lại tự động. Bấm Kết nối lại để kiểm tra kết nối và mở lại ứng dụng nếu cần. Nút này không xuất ảnh. Chọn Photo Master… dùng cho lần đầu hoặc khi thay đổi tệp chạy.
 
 ## DỰNG THỬ TRONG PHOTOSHOP
 
@@ -407,7 +407,10 @@ Rê chuột lên nút để đọc gợi ý ở thanh trạng thái. Rời nút 
 | Ctrl+D / Ctrl+B | Chọn nơi lưu / bật hoặc tắt Hàng loạt |
 | Ctrl+Shift+E | Quản lý ứng dụng ngoài |
 | Ctrl+, | Mở cài đặt |
+| Shift+F2 | Gọi Photo Master từ Photoshop trên Windows. Khi app đang mở, đưa cửa sổ ra trước. |
 | F2 / Ctrl+R | Xuất ảnh. Ctrl+R cũng bấm nút Dừng khi nút này đang hoạt động. |
+
+Trong chế độ Photoshop trên Windows, mở Photo Master một lần qua Bridge. Khi đóng app mà Photoshop vẫn chạy, một tiến trình nhỏ chờ Shift+F2 trong Photoshop. Tiến trình tự thoát khi Photo Master mở lại hoặc Photoshop đóng. Giữ **Shift khi đóng Photo Master** để thoát hẳn. Khi đó dùng nút **Mở Photo Master** trên panel để bắt đầu lại. Nếu Photoshop đã gán Shift+F2 cho một Action, hãy bỏ phím tắt đó để tránh chạy cả hai lệnh.
 
 ## GIAO DIỆN STUDIO
 

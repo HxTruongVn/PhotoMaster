@@ -9,7 +9,7 @@ from photomaster.paths import FROZEN
 def parse_args(argv):
     parser = argparse.ArgumentParser(prog="PhotoMaster")
     modes = parser.add_mutually_exclusive_group()
-    for option in ("standalone", "photoshop", "setup", "self-test"):
+    for option in ("standalone", "photoshop", "setup", "self-test", "wait-shift-f2"):
         modes.add_argument("--" + option, action="store_const", dest="mode", const=option)
     return parser.parse_args(argv).mode
 
@@ -29,6 +29,10 @@ def running():
 
 def main(argv=None):
     mode = resolve_mode(parse_args(argv), FROZEN, running)
+    if mode == "wait-shift-f2":
+        from photomaster.photoshop.hotkeys import wait_for_reopen
+
+        return wait_for_reopen()
     if mode == "self-test":
         from photomaster.self_check import check
 
@@ -40,7 +44,12 @@ def main(argv=None):
         return 0
     from photomaster.bootstrap import main as run
 
-    return run(local=mode == "standalone")
+    result = run(local=mode == "standalone")
+    if mode == "photoshop" and result == 0 and sys.platform == "win32":
+        from photomaster.photoshop.hotkeys import after_close
+
+        after_close()
+    return result
 
 
 if __name__ == "__main__":

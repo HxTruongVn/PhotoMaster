@@ -55,7 +55,7 @@ with (
         assert w.caf_enabled.isChecked() and w.caf_options["engine"] == "telea"
         w.chk_cut.setChecked(True)
         assert w.caf_enabled.isChecked()
-        w.session.landmarks = dict(face_count=1, lx=30, rx=70, ly=50, ry=50)
+        w.session.landmarks = dict(face_count=1, lx=30, rx=70, ly=50, ry=50, top_y=5, chin_y=88)
         p = dict(
             spec=dict(w=100, h=100),
             final_dist_pc=0.4,

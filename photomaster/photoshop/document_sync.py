@@ -8,9 +8,6 @@ import uuid
 from pathlib import Path
 
 import numpy as np
-import win32api
-import win32con
-import win32gui
 from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import (
@@ -294,27 +291,28 @@ class DocumentSyncMixin:
 
         threading.Thread(target=_watch, daemon=True).start()
 
+    def _show_from_photoshop(self):
+        if self._is_closing or _APP_CLOSING.is_set():
+            return
+        target = QApplication.activeModalWidget() or self
+        if target.isMinimized():
+            target.showNormal()
+        target.raise_()
+        target.activateWindow()
+
     def _start_ps_f2_listener(self):
+        from .hotkeys import F2Edge, read_action, foreground_allowed
+
         def _loop():
-            was_pressed = False
-            while not _APP_CLOSING.is_set():
+            edge = F2Edge()
+            while not _APP_CLOSING.wait(0.035):
                 try:
-                    pressed = (win32api.GetAsyncKeyState(win32con.VK_F2) & 0x8000) != 0
-                    if pressed and not was_pressed:
-                        fg = win32gui.GetForegroundWindow()
-                        title = win32gui.GetWindowText(fg).lower() if fg else ""
-                        cls = win32gui.GetClassName(fg).lower() if fg else ""
-                        is_ps = (
-                            "adobe photoshop" in title
-                            or cls in ("photoshop", "owl.applicationframe")
-                            or title == "photo master"
-                        )
-                        if is_ps:
-                            self.after(0, self._on_f2_pressed)
-                    was_pressed = pressed
-                except Exception:
-                    pass
-                time.sleep(0.05)
+                    action = read_action(edge)
+                    if action and foreground_allowed(True):
+                        self.after(0, self._show_from_photoshop if action == "show" else self._on_f2_pressed)
+                except Exception as exc:
+                    _log_error("Phím tắt Photoshop", exc)
+                    _APP_CLOSING.wait(1)
 
         threading.Thread(target=_loop, daemon=True).start()
 

@@ -7,6 +7,7 @@ import traceback
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
+    QApplication,
     QMessageBox,
 )
 
@@ -69,7 +70,7 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
             widget.installEventFilter(self)
         PhotoshopBridge.start_server(
             on_connection_changed=self._on_uxp_connection,
-            on_trigger_run=lambda: self.after(0, self._on_f2_pressed),
+            on_show_app=lambda: self.after(0, self._show_from_photoshop),
         )
         self._on_uxp_connection(PhotoshopBridge.is_connected())
         self._start_ps_auto_launcher()
@@ -314,6 +315,10 @@ class PhotoshopWindow(DocumentSyncMixin, QuickPreviewMixin, StudioWindow):
             self.close()
 
     def closeEvent(self, event):
+        if QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier:
+            from .hotkeys import skip_listener
+
+            skip_listener()
         if not self._close_ready and (self._running or self._preview_grabbing):
             event.ignore()
             if not self._close_pending:

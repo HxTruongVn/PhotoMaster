@@ -89,6 +89,7 @@ const closeApp = () => {
   socket.readyState=3;
   socket.onclose();
 };
+const showsSent = () => sent.filter(m=>m.type==="show_app").length;
 const exportsSent = () => sent.filter(m=>m.type==="trigger_run").length;
 const pickedPath = selected.nativePath.replaceAll("/", "\\");
 const pong = () => socket.onmessage({data:'{"type":"pong"}'});
@@ -121,19 +122,22 @@ assert.equal(exportsSent(),0);
 click("btnLaunchPy");
 click("btnLaunchPy");
 pong();
-assert.equal(exportsSent(),1);
+assert.equal(exportsSent(),0);
+assert.equal(showsSent(),1);
 click("btnReconnect"); // OPEN socket with dead Python, pong never arrives
 tick();
 await settle();
 assert.equal(launched.length,3);
 ready();
-assert.equal(exportsSent(),1);
+assert.equal(exportsSent(),0);
+assert.equal(showsSent(),1);
 click("btnLaunchPy"); // stale socket on the first button too
 tick();
 await settle();
 assert.equal(launched.length,4);
 ready();
-assert.equal(exportsSent(),1);
+assert.equal(exportsSent(),0);
+assert.equal(showsSent(),1);
 closeApp();
 click("btnReconnect");
 ready(); // Python was already listening
@@ -141,7 +145,8 @@ assert.equal(sent.at(-1).type,"ping");
 assert.equal(timers[0].ms,3000); // sync_path must not replace the pending pong deadline
 pong();
 assert.equal(launched.length,4);
-assert.equal(exportsSent(),1);
+assert.equal(exportsSent(),0);
+assert.equal(showsSent(),1);
 assert.equal(picks,0);
 console.log("PASS panel buttons: reopen after close, stale OPEN, saved launcher, no duplicate F2 or picker");
 socket.readyState=3

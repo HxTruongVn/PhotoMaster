@@ -53,12 +53,12 @@ class PhotoshopBridge:
     SLOW_AFTER = (15.0, 35.0, 65.0)
 
     @staticmethod
-    def start_server(on_connection_changed=None, on_trigger_run=None):
+    def start_server(on_connection_changed=None, on_show_app=None):
         srv = _UxpWsServer.get()
         if on_connection_changed is not None:
             srv.on_connection_changed = on_connection_changed
-        if on_trigger_run is not None:
-            srv.on_trigger_run = on_trigger_run
+        if on_show_app is not None:
+            srv.on_show_app = on_show_app
         srv.start()
 
     @staticmethod

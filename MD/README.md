@@ -25,7 +25,7 @@ Photo Master căn ảnh chân dung theo mắt, chỉnh vùng, thay nền và xu�
 1. Trên Windows 10/11 x64, dùng GitHub Desktop lấy nhánh `main`. Chọn **Show in Explorer** để mở thư mục chứa `Setup.cmd`.
 2. Chạy `Setup.cmd` trong thư mục có quyền ghi. Hai chế độ dùng chung môi trường Python. Cần Internet khi thiếu thư viện hoặc mô hình. Xem [requirements.txt](../requirements.txt) để kiểm tra phiên bản.
 3. Nếu dùng Photoshop, đóng Photoshop trước khi cài Bridge. Trong Setup chọn **Kết nối Photoshop**, chọn nơi cài và bấm **Cài / cập nhật**. Nếu cần nạp bản phát triển, dùng UXP Developer Tool với [manifest.json](../PhotoMasterBridge/manifest.json). Chỉ nạp một bản Bridge.
-4. Mở Photoshop và chọn đúng `PhotoMaster_Photoshop.pyw` trong Bridge. Chọn lại nếu đã di chuyển thư mục. Khi Bridge báo đã kết nối, nút chính có thể kích hoạt F2.
+4. Mở Photoshop và chọn đúng `PhotoMaster_Photoshop.pyw` trong Bridge. Chọn lại nếu đã di chuyển thư mục. Nút **Mở Photo Master** chỉ mở hoặc hiện cửa sổ.
 5. Khi cập nhật bản làm việc, đóng app và dùng **Fetch origin → Pull origin**. Nếu mã Bridge thay đổi, cập nhật cả plugin đã cài. Nếu dùng bản cài riêng, xem [hướng dẫn bảo trì](../docs/USAGE.md).
 
 ## Bảng chỉnh ảnh
@@ -62,7 +62,10 @@ Rê chuột lên nút để đọc gợi ý ở thanh trạng thái. Rời nút 
 | Ctrl+D / Ctrl+B | Chọn nơi lưu / bật hoặc tắt Hàng loạt |
 | Ctrl+Shift+E | Quản lý ứng dụng ngoài |
 | Ctrl+, | Mở cài đặt |
+| Shift+F2 | Gọi Photo Master từ Photoshop trên Windows. Khi app đang mở, đưa cửa sổ ra trước. |
 | F2 / Ctrl+R | Xuất ảnh. Ctrl+R cũng bấm nút Dừng khi nút này đang hoạt động. |
+
+Trong chế độ Photoshop trên Windows, mở Photo Master một lần qua Bridge. Khi đóng app mà Photoshop vẫn chạy, một tiến trình nhỏ chờ Shift+F2 trong Photoshop. Tiến trình tự thoát khi Photo Master mở lại hoặc Photoshop đóng. Giữ **Shift khi đóng Photo Master** để thoát hẳn. Khi đó dùng nút **Mở Photo Master** trên panel để bắt đầu lại. Nếu Photoshop đã gán Shift+F2 cho một Action, hãy bỏ phím tắt đó để tránh chạy cả hai lệnh.
 
 ## Xuất thử một ảnh
 

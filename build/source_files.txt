@@ -68,6 +68,7 @@ photomaster/paths.py
 photomaster/photoshop/__init__.py
 photomaster/photoshop/bridge.py
 photomaster/photoshop/document_sync.py
+photomaster/photoshop/hotkeys.py
 photomaster/photoshop/portrait.py
 photomaster/photoshop/quick_preview.py
 photomaster/photoshop/renderer.py
@@ -111,6 +112,7 @@ tests/test_cache.py
 tests/test_caf.py
 tests/test_delivery.py
 tests/test_edits.py
+tests/test_hotkeys.py
 tests/test_layers.py
 tests/test_maintenance.py
 tests/test_photoshop.cjs

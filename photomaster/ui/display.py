@@ -31,22 +31,9 @@ class WindowsDesktop:
 
     @staticmethod
     def photoshop_process(pid):
-        import ctypes
-        from ctypes import wintypes as wt
-        import win32api
+        from photomaster.photoshop.hotkeys import photoshop_process
 
-        query = ctypes.windll.kernel32.QueryFullProcessImageNameW
-        query.argtypes = (wt.HANDLE, wt.DWORD, wt.LPWSTR, ctypes.POINTER(wt.DWORD))
-        handle = win32api.OpenProcess(0x1000, False, pid)
-        try:
-            buf = ctypes.create_unicode_buffer(32768)
-            length = wt.DWORD(len(buf))
-            return (
-                bool(query(int(handle), 0, buf, ctypes.byref(length)))
-                and os.path.basename(buf.value).lower() == "photoshop.exe"
-            )
-        finally:
-            handle.Close()
+        return photoshop_process(pid)
 
     @staticmethod
     def owner(hwnd):

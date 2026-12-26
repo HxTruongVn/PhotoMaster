@@ -48,7 +48,7 @@ Python hosts the local WebSocket server. The UXP panel connects as a client. Kee
 
 | Event | Behavior to trace |
 | --- | --- |
-| Restart Photo Master while PS remains open | Inspect PhotoMasterBridge/bridge_panel.js and photoshop/websocket_server.py. Connection timeout is 3.5 s, reconnect delay caps at 4 s. Negotiated idle checks use a 5 s interval and a 3 s pong deadline. A manual reconnect probes the current socket or opens one and can launch the user-selected app once on failure. Only the run button may send trigger_run after a pong. Never replay that request on a new socket or trust sync_path as a launch target. |
+| Restart Photo Master while PS remains open | Inspect PhotoMasterBridge/bridge_panel.js and photoshop/websocket_server.py. Connection timeout is 3.5 s, reconnect delay caps at 4 s. Negotiated idle checks use a 5 s interval and a 3 s pong deadline. A manual reconnect probes the current socket or opens one and can launch the user-selected app once on failure. The launch button sends show_app after a pong. Legacy trigger_run also only raises the window. Never trust sync_path as a launch target. |
 | Photoshop is busy in Crop or Transform | Check modal handling before retrying. Keep source document identity across requests. |
 | Proof stalls | The 45 s proof limit applies after loading. Do not apply it to F2 exports. |
 | Cancel or lose the host | The UI can release after a 1.5 s grace period. Worker completion may occur later. Check job identity before accepting late results. |
@@ -57,7 +57,7 @@ Python hosts the local WebSocket server. The UXP panel connects as a client. Kee
 
 Both modes share the five collapsible sections in ui/layout.py. ui/window.py switches the splitter to vertical below 850 logical pixels. ui/preferences.py persists panel_width and sections per profile. These layout choices stay outside image undo history and project files. Mini retains its separate 240 × 36 geometry.
 
-ui/actions.py binds window shortcuts to existing buttons and session actions. It uses temporary QStatusBar messages for hover help. The status label retains the latest operation result. F2 keeps its mode-specific handling.
+ui/actions.py binds window shortcuts to existing buttons and session actions. It uses temporary QStatusBar messages for hover help. The status label retains the latest operation result. F2 keeps its mode-specific handling. On Windows, photoshop/hotkeys.py samples one action per F2 press in the foreground application. Shift+F2 only restores the Photoshop client. After a normal PS client exit, main.py may spawn --wait-shift-f2 while Photoshop remains open. This single listener loads no Qt, image engines or Bridge server. It exits on app return, Photoshop exit or launch. Shift at close opts out.
 
 ## Persistent state
 

@@ -21,7 +21,8 @@ from photomaster.photoshop.websocket_server import _UxpWsServer
 
 for func in ("_start_ps_auto_launcher", "_start_ps_f2_listener", "_start_ps_lifecycle_watcher"):
     setattr(Window, func, lambda self: None)
-bridge.start_server = lambda **kw: None
+callbacks = {}
+bridge.start_server = lambda **kw: callbacks.update(kw)
 srv = _UxpWsServer.get()
 bridge.__init__ = lambda self: None
 import tempfile
@@ -42,6 +43,16 @@ from PySide6.QtWidgets import QMessageBox
 from photomaster.photoshop import renderer
 from PySide6.QtTest import QTest
 
+from unittest.mock import patch
+
+w.showMinimized()
+app.processEvents()
+with patch.object(w, "run_process") as export:
+    callbacks["on_show_app"]()
+    QTest.qWait(80)
+    assert not w.isMinimized()
+    export.assert_not_called()
+print("PASS panel show restores the window without exporting")
 errors = []
 QMessageBox.critical = lambda *args: errors.append(args[2])
 w._sync_timer.stop()
@@ -123,7 +134,6 @@ for cut, caf in [(False, False), (False, True), (True, False), (True, True)]:
     assert w.ps_render.text().startswith("Đang xem") and not errors
 print("PASS PS preview with/without CAF and cutout")
 from contextlib import nullcontext
-from unittest.mock import patch
 
 w.chk_cut.setChecked(False)
 w.caf_enabled.setChecked(True)

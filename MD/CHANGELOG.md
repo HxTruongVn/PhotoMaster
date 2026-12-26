@@ -4,6 +4,8 @@
 
 ## Chưa phát hành
 
+- `fix(keys)` Shift+F2 gọi Photo Master trong Photoshop trên Windows. F2 giữ lệnh xuất. Nút Mở Photo Master trên Bridge chỉ gọi cửa sổ. Giữ Shift khi đóng để tắt cả tiến trình chờ phím.
+
 - `fix(bridge)` Kết nối lại có thể mở lại ứng dụng đã chọn khi Photoshop vẫn chạy. Kiểm tra phản hồi trước khi gửi F2 và bỏ lệnh xuất nếu phải mở lại ứng dụng.
 
 - `feat(caf)` Đánh dấu vùng thiếu bằng màu cam khi căn khung. Thêm Dựng thử (Ctrl+P) cho cả hai chế độ. F2 dùng lại kết quả phù hợp trên ảnh đơn. Cập nhật Bridge để giữ được phần bù từ Photoshop.
