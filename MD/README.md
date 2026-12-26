@@ -8,6 +8,7 @@ Photo Master căn ảnh chân dung theo mắt, chỉnh vùng, thay nền và xu�
 | Cách AI đọc mã, sửa, kiểm thử và cập nhật tài liệu | [AGENTS.md](AGENTS.md) |
 | Lỗi đang theo dõi, việc cần xác nhận trên Windows | [TODO.md](TODO.md) |
 | Thay đổi theo phiên bản từ 2.0.0 | [CHANGELOG.md](CHANGELOG.md) |
+| Vì sao dự án thay đổi hướng phát triển | [history.md](history.md) |
 
 ## Chọn chế độ
 

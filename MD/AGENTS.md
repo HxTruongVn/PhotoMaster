@@ -6,7 +6,7 @@ branch: main
 application: Dual_PS_Sync/PhotoMaster
 documentation: MD
 languages:
-  vi: [README.md, CHANGELOG.md]
+  vi: [README.md, CHANGELOG.md, history.md]
   en: [ARCHITECTURE.md, AGENTS.md, TODO.md]
 ```
 
@@ -44,7 +44,7 @@ node tests/test_photoshop.cjs
 - For releases, review build/source_files.txt and follow [BUILD.md](../Dual_PS_Sync/PhotoMaster/docs/BUILD.md). Generate release metadata through the build tools. Avoid editing generated hashes by hand.
 - Review the diff against the latest main. For authorized direct updates, use a non-force write against the expected parent. Reconcile concurrent changes before retrying. Verify the resulting files.
 
-## Maintain the five documents
+## Maintain the project documents
 
 Update affected documents alongside the change. During scheduled reviews compare relevant commits since the last verified review, including test evidence. If the review boundary is unknown, compare current source with documented behavior. Skip writes when there is no material change.
 
@@ -55,5 +55,6 @@ Update affected documents alongside the change. During scheduled reviews compare
 | AGENTS.md | Changed workflow, commands, test locations or repository conventions |
 | [TODO](TODO.md) | New evidence, acceptance criteria, priority changes or verified completion |
 | [CHANGELOG](CHANGELOG.md) | Meaningful user-facing changes. Use “Chưa phát hành” until a version is confirmed. Preserve older entries. |
+| [history](history.md) | Append consequential decisions in Vietnamese with context, rationale, impact and a verified version or commit when available. Link superseded decisions. Avoid duplicating release notes or guessing intent. |
 
 Keep stable task IDs, link evidence and distinguish shipped code from real-device verification. Validate relative links and YAML blocks. Avoid duplicate histories in the root README and date-only commits.

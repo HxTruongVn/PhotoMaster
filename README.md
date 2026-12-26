@@ -9,6 +9,7 @@ Mã nguồn hiện tại nằm trong [Dual_PS_Sync/PhotoMaster](Dual_PS_Sync/Pho
 - [Hướng dẫn làm việc cho AI](MD/AGENTS.md)
 - [Việc cần làm và tiêu chí kiểm tra](MD/TODO.md)
 - [Lịch sử phiên bản](MD/CHANGELOG.md)
+- [Lịch sử quyết định phát triển](MD/history.md)
 
 Khi làm việc với AI, đọc [MD/AGENTS.md](MD/AGENTS.md) trước khi sửa mã.
 
